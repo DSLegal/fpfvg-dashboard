@@ -136,6 +136,43 @@ svg .d{fill:var(--dim)}
 }
 
 .phases{padding:12px 20px 14px;border-bottom:1px solid var(--rule)}
+.phhead2{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between;align-items:flex-start}
+.phhead2 b{display:block;font-size:24px;line-height:1.15;margin-top:2px}
+.phwin{color:var(--dim);font-weight:600;margin-top:2px}
+.phelapsed{margin-top:6px;font-weight:600}
+.phpills{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:560px}
+.pill{display:inline-block;border:1px solid var(--rule);padding:4px 9px;font-weight:700;font-size:13px;background:var(--pane)}
+.pill.up{color:var(--prem);border-color:var(--prem)}
+.pill.dn{color:var(--disc);border-color:var(--disc)}
+.sessbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;gap:6px;margin-top:12px}
+.sessbar .autobtn{min-width:64px}
+.sessbar button{text-align:left;border:1px solid var(--rule);background:var(--pane);padding:8px 8px 7px;cursor:pointer;min-height:92px;position:relative;overflow:hidden}
+.sessbar button.focus{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.sessbar .sn{font-weight:800;font-size:14px;display:block}
+.sessbar .sw{display:block;color:var(--dim);font-size:12px;margin-top:1px}
+.sessbar .ss{display:inline-block;margin-top:5px;font-size:11px;font-weight:800;letter-spacing:.02em}
+.sessbar .ss.live{color:var(--brk)}
+.sessbar .srng{display:block;font-size:12px;margin-top:3px;font-weight:600}
+.sessbar .sweep{display:inline-block;margin-top:3px;margin-right:3px;font-size:11px;font-weight:800;border:1px solid var(--brk);color:var(--brk);padding:0 4px}
+.sessbar .fill{position:absolute;left:0;bottom:0;height:3px;background:var(--brk)}
+.focusnote{margin-top:8px;font-weight:700}
+.refcards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.refcards div{border-top:1px solid var(--rule);padding-top:6px}
+.refcards .k{display:block;color:var(--dim);font-size:12px;font-weight:700}
+.refcards .v{display:block;font-weight:800;margin-top:2px}
+.refcards .d{display:block;font-size:12px;margin-top:2px}
+#xyplot{display:block;width:100%;height:440px;margin-top:8px}
+@media(max-width:860px){
+  .sessbar{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .sessbar button{padding:6px 4px;min-height:108px}
+  .sessbar .sn{font-size:12px}
+  .sessbar .sw,.sessbar .srng{font-size:10px}
+  .refcards{grid-template-columns:1fr 1fr}
+  .phpills{justify-content:flex-start;max-width:none}
+  .phhead2 b{font-size:22px}
+  #xyplot{height:380px}
+}
+
 .phhead{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline}
 .phview{margin-left:auto;display:flex;align-items:center;gap:8px}
 .phviewlab{font-size:12px;font-weight:700;color:var(--dim);white-space:nowrap}
@@ -213,22 +250,19 @@ svg .d{fill:var(--dim)}
 <div class="scr" id="scr"><input type="range" id="scrub" min="0" max="1439" step="1" aria-label="Scrub New York time"></div>
 
 <section class="phases" aria-label="Session phases">
- <div class="phhead">
-  <div><div class="kicker">Session phase · trade day 18:00 → 17:00 NY</div><b id="phNow"></b></div>
-  <div id="phTime"></div>
-  <div id="phNext"></div>
-  <div class="phview" role="group" aria-label="Phase view">
-   <span class="phviewlab">Phase view:</span>
-   <div class="seg" id="phaseview">
-    <button type="button" data-v="1" aria-pressed="true">1 Box &amp; Trace</button>
-    <button type="button" data-v="2" aria-pressed="false">2 Radar</button>
-    <button type="button" data-v="3" aria-pressed="false">3 Prem/Disc</button>
-    <button type="button" data-v="4" aria-pressed="false">4 OHLC Pillars</button>
-    <button type="button" data-v="5" aria-pressed="false">5 Telemetry</button>
-   </div>
+ <div class="phhead2">
+  <div>
+   <div class="kicker">Session phase · trade day 18:00 → 17:00 NY</div>
+   <b id="phNow"></b>
+   <div class="phwin" id="phWin"></div>
+   <div class="phelapsed" id="phTime"></div>
   </div>
+  <div class="phpills" id="phPills"></div>
  </div>
- <svg id="xyplot" role="img" aria-label="Session phases and ranges, time by price"></svg>
+ <div class="sessbar" id="sessbar" role="group" aria-label="Sessions"></div>
+ <p class="focusnote" id="focusNote" hidden></p>
+ <svg id="xyplot" role="img" aria-label="Zoomed session time by price"></svg>
+ <div class="refcards" id="refcards"></div>
  <p class="winsline" id="phWins"></p>
 </section>
 
@@ -920,7 +954,7 @@ function renderLadder(rows, price, mo){
   lo -= span*0.06; hi += span*0.06;
   const padT=18, padB=18;
   const y = p => padT + (hi-p)/(hi-lo)*(H-padT-padB);
-  const left = 230, right = W-250;
+  const left = W < 620 ? 78 : 230, right = W < 620 ? W-86 : W-250;
   let s = '';
   s += '<line x1="'+((left+right)/2)+'" x2="'+((left+right)/2)+'" y1="'+padT+'" y2="'+(H-padB)+'" stroke="var(--rule)"/>';
   // price line
@@ -1510,6 +1544,384 @@ function drawSessionPlotAlt(I, T, price, mo, pxBar, todayF, sb, off, idx, inDay)
   svg.__style = style;
 }
 
+
+const SESS5 = [
+  {k:'asia', n:'Asia', a:0, b:360, win:'18:00–00:00'},
+  {k:'london', n:'London', a:480, b:780, win:'02:00–07:00'},
+  {k:'nyam', n:'NY AM', a:780, b:1080, win:'07:00–12:00'},
+  {k:'lunch', n:'NY Lunch', a:1080, b:1170, win:'12:00–13:30'},
+  {k:'nypm', n:'NY PM', a:1170, b:1380, win:'13:30–17:00'}
+];
+const NYAM_SUB = [
+  {n:'Pre', a:780, b:870},
+  {n:'AM KZ', a:870, b:1020},
+  {n:'OR', a:930, b:960},
+  {n:'AM SB', a:960, b:1020}
+];
+if(A.sessionFocus == null) A.sessionFocus = 'auto';
+
+function sessRange(I, sb, sess, T){
+  return rangeHL(I, sb.start + sess.a, sb.start + sess.b, T);
+}
+function sweptFlags(I, sb, sess, r, T){
+  if(!r) return {h:false, l:false};
+  const end = sb.start + sess.b;
+  if(T <= end) return {h:false, l:false};
+  let hs=false, ls=false;
+  for(let t=end; t+1<=T; t++){
+    const b = I.map.get(t);
+    if(!b) continue;
+    if(b.h > r.h + 1e-9) hs = true;
+    if(b.l < r.l - 1e-9) ls = true;
+  }
+  return {h:hs, l:ls};
+}
+function relToRange(price, r, hiName, loName, insideName){
+  if(!r || price==null) return {text: insideName + ' not printed', cls:''};
+  if(price > r.h + 1e-9) return {text:'Above ' + hiName, cls:'up'};
+  if(price < r.l - 1e-9) return {text:'Below ' + loName, cls:'dn'};
+  return {text:'Inside ' + insideName, cls:''};
+}
+function distPhrase(price, level, name){
+  if(price==null || level==null) return '—';
+  const d = price - level;
+  if(Math.abs(d) < 1e-9) return 'At ' + name;
+  return fmt(Math.abs(d)) + ' pts ' + (d>0 ? 'above ' : 'below ') + name;
+}
+
+function renderSessionFocus(I, T, price, mo, pxBar, todayF){
+  const sb = sessionBounds(T);
+  const off = T - sb.start;
+  const inDay = off >= 0 && off < 1380;
+  let cur = null, idx = -1;
+  PHASES.forEach((p,i)=>{ if(off >= p.a && off < p.b){ cur=p; idx=i; } });
+
+  if(!inDay || !cur){
+    $('phNow').textContent = 'Outside the trade day';
+    $('phWin').textContent = 'Maintenance 17:00–18:00 NY';
+    $('phTime').textContent = '';
+  } else {
+    let title = cur.n;
+    if(cur.n === 'NY AM Silver Bullet') title = 'NY AM · Silver Bullet';
+    else if(cur.n === 'NY AM Opening Range') title = 'NY AM · Opening Range';
+    else if(cur.n === 'NY AM Killzone') title = 'NY AM · Killzone';
+    else if(cur.n === 'NY Pre-Market') title = 'NY AM · Pre-Market';
+    else if(cur.n === 'NY Lunch') title = 'NY Lunch';
+    else if(cur.n === 'NY PM Killzone') title = 'NY PM · Killzone';
+    else if(cur.n === 'Market Close') title = 'NY PM · Close';
+    $('phNow').textContent = title;
+    $('phWin').textContent = cur.win + ' NY';
+    const elapsed = off - cur.a;
+    const remain = cur.b - off;
+    const next = PHASES[idx+1];
+    const nextName = next ? next.n.replace('NY AM Silver Bullet','NY AM Silver Bullet') : 'Asia';
+    const nextAt = next ? next.win.split('–')[0] : '18:00';
+    $('phTime').textContent = Math.round(elapsed) + 'm in · ' + Math.round(remain) + 'm left · Next: ' + (next ? next.n : 'Asia') + ' ' + nextAt;
+  }
+
+  const asia = sessRange(I, sb, SESS5[0], T);
+  const lon = sessRange(I, sb, SESS5[1], T);
+  let activeIdx = -1;
+  if(inDay){
+    SESS5.forEach((s,i)=>{ if(off >= s.a && off < s.b) activeIdx = i; });
+    if(activeIdx < 0 && off >= 360 && off < 480) activeIdx = 1; // 00:00–02:00 sits with London
+  }
+  const active = activeIdx >= 0 ? SESS5[activeIdx] : null;
+  const activeR = active ? sessRange(I, sb, active, T) : null;
+  const dayR = rangeHL(I, sb.start, sb.end, T);
+
+  const pills = [];
+  const ar = relToRange(price, asia, 'Asia High', 'Asia Low', 'Asia');
+  const lr = relToRange(price, lon, 'London High', 'London Low', 'London');
+  pills.push(ar); pills.push(lr);
+  const posR = activeR || dayR;
+  if(posR && price!=null && posR.w){
+    const pct = (price - posR.l) / posR.w * 100;
+    const zone = pct >= 50 ? 'Premium' : 'Discount';
+    const nm = activeR ? active.n : 'Day';
+    pills.push({text: nm + ' · ' + Math.round(pct) + '% ' + zone, cls: pct>=50 ? 'up' : 'dn'});
+  }
+  $('phPills').innerHTML = pills.map(p => '<span class="pill '+p.cls+'">'+p.text+'</span>').join('');
+
+  // focus selection
+  let focus = A.sessionFocus;
+  let note = '';
+  const lastBar = pxBar ? pxBar.t : null;
+  if(focus === 'auto' || !SESS5.some(s => s.k === focus)){
+    focus = active ? active.k : 'asia';
+    const fr = SESS5.find(s => s.k === focus);
+    const rr = fr ? sessRange(I, sb, fr, T) : null;
+    if(!rr){
+      // fall back to latest session that has bars
+      let pick = null;
+      SESS5.forEach(s => { if(sessRange(I, sb, s, T)) pick = s; });
+      if(pick){
+        focus = pick.k;
+        const lb = lastBar != null ? HM(lastBar) : '';
+        note = 'Showing ' + pick.n + ' (last saved bars' + (lb ? ' · ' + lb + ' NY' : '') + ')';
+      }
+    }
+  }
+  const focused = SESS5.find(s => s.k === focus) || SESS5[0];
+
+  $('sessbar').innerHTML = SESS5.map((s,i)=>{
+    const r = sessRange(I, sb, s, T);
+    let status = 'Upcoming';
+    let prog = 0;
+    if(inDay){
+      if(off >= s.b) status = 'Done';
+      else if(off >= s.a || (s.k==='london' && off >= 360 && off < 480)){
+        status = 'Live';
+        const a0 = (s.k==='london' && off < s.a) ? 360 : s.a;
+        prog = Math.max(0, Math.min(1, (off - a0) / (s.b - a0)));
+      }
+    }
+    const sw = sweptFlags(I, sb, s, r, T);
+    const rng = r ? fmt(r.l) + ' – ' + fmt(r.h) : '—';
+    return '<button type="button" data-k="'+s.k+'" class="'+(s.k===focused.k?'focus':'')+'" aria-pressed="'+(s.k===focused.k?'true':'false')+'">'
+      + '<span class="sn">'+s.n+'</span><span class="sw">'+s.win+'</span>'
+      + '<span class="ss'+(status==='Live'?' live':'')+'">'+status+'</span>'
+      + '<span class="srng">'+rng+'</span>'
+      + (sw.h ? '<span class="sweep">H swept</span>' : '')
+      + (sw.l ? '<span class="sweep">L swept</span>' : '')
+      + (status==='Live' ? '<i class="fill" style="width:'+(prog*100).toFixed(1)+'%"></i>' : '')
+      + '</button>';
+  }).join('') + '<button type="button" data-k="auto" class="autobtn'+(A.sessionFocus==='auto'?' focus':'')+'"><span class="sn">Auto</span><span class="sw">Active session</span></button>';
+
+  $('focusNote').hidden = !note;
+  $('focusNote').textContent = note;
+
+  drawZoomPlot(I, T, price, mo, pxBar, todayF, sb, off, focused, asia, lon, dayR);
+
+  const focR = sessRange(I, sb, focused, T);
+  const cards = [];
+  cards.push({k:'Asia H / L', v: asia ? fmt(asia.h) + ' / ' + fmt(asia.l) : 'Not printed', d: asia && price!=null ? distPhrase(price, asia.h, 'Asia H') + ' · ' + distPhrase(price, asia.l, 'Asia L') : ''});
+  cards.push({k:'London H / L', v: lon ? fmt(lon.h) + ' / ' + fmt(lon.l) : 'Not printed', d: lon && price!=null ? distPhrase(price, lon.h, 'London H') + ' · ' + distPhrase(price, lon.l, 'London L') : ''});
+  cards.push({k:'Midnight Open', v: mo!=null ? fmt(mo) : 'Not printed', d: mo!=null && price!=null ? distPhrase(price, mo, 'MO') : ''});
+  cards.push({k: focused.n + ' H / EQ / L', v: focR ? fmt(focR.h) + ' / ' + fmt(focR.eq) + ' / ' + fmt(focR.l) : 'Not printed', d: focR && price!=null ? distPhrase(price, focR.eq, 'EQ') : ''});
+  $('refcards').innerHTML = cards.map(c => '<div><span class="k">'+c.k+'</span><span class="v">'+c.v+'</span><span class="d">'+c.d+'</span></div>').join('');
+
+  const clock = mod(T);
+  const wins = LZWIN.filter(w => clock >= w.a && clock < w.b);
+  $('phWins').innerHTML = wins.length
+    ? 'Active windows: ' + wins.map(w => '<b>'+w.n+'</b> until '+HM(day(T)*D + w.b)).join(' · ')
+    : 'No Live Zones window is active at this minute.';
+
+  window.__sessionFocus = {focus: focused.k, note, active: active && active.k, asia, lon, focR, pills: pills.map(p=>p.text)};
+}
+
+function drawZoomPlot(I, T, price, mo, pxBar, todayF, sb, off, focused, asia, lon, dayR){
+  const svg = $('xyplot');
+  const W = Math.max(300, svg.clientWidth || 1000);
+  const mobile = W < 520;
+  const H = mobile ? 380 : 440;
+  svg.style.height = H + 'px';
+  svg.setAttribute('viewBox', '0 0 '+W+' '+H);
+  const left = 10, right = mobile ? 92 : 118, top = 36, bot = 28;
+  const pw = W - left - right, ph = H - top - bot;
+  const a0 = focused.a, b0 = focused.b;
+  const spanT = b0 - a0;
+  const X = m => left + ((m - a0) / spanT) * pw;
+
+  const focR = sessRange(I, sb, focused, T);
+  let yLo = focR ? focR.l : (price ?? 0);
+  let yHi = focR ? focR.h : (price ?? 1);
+  if(price != null){ yLo = Math.min(yLo, price); yHi = Math.max(yHi, price); }
+  const baseSpan = Math.max(yHi - yLo, 1);
+  const refs = [];
+  function consider(level, kind){
+    if(level == null) return;
+    const extra = Math.max(0, level - yHi) + Math.max(0, yLo - level);
+    if(extra <= baseSpan * 0.45){
+      yLo = Math.min(yLo, level);
+      yHi = Math.max(yHi, level);
+      refs.push({level, kind, on:true});
+    } else refs.push({level, kind, on:false, above: level > yHi});
+  }
+  if(mo != null) consider(mo, 'mo');
+  if(asia){ consider(asia.h, 'asiaH'); consider(asia.l, 'asiaL'); }
+  if(lon){ consider(lon.h, 'lonH'); consider(lon.l, 'lonL'); }
+  const fvg = todayF && !todayF.pending && !todayF.none && todayF.presented != null && todayF.presented <= T ? todayF : null;
+  if(fvg){ yLo = Math.min(yLo, fvg.bottom); yHi = Math.max(yHi, fvg.top); }
+  let span = Math.max(yHi - yLo, 1);
+  yLo -= span * 0.10; yHi += span * 0.10;
+  const Y = p => top + (yHi - p) / (yHi - yLo) * ph;
+
+  let s = '';
+  s += '<rect x="'+left+'" y="'+top+'" width="'+pw+'" height="'+ph+'" fill="var(--pane)" opacity="0.55"/>';
+
+  if(focused.k === 'nyam'){
+    const bands = [
+      {n:'Pre', a:780, b:870},
+      {n:'AM KZ', a:870, b:1080},
+      {n:'OR', a:930, b:960},
+      {n:'AM SB', a:960, b:1020}
+    ];
+    // shade Pre and AM KZ lightly, OR and SB stronger on top
+    [['Pre',780,870,0.05], ['AM KZ',870,1020,0.04]].forEach(b=>{
+      s += '<rect x="'+X(b[1])+'" y="'+top+'" width="'+(X(b[2])-X(b[1]))+'" height="'+ph+'" fill="var(--ink)" opacity="'+b[3]+'"/>';
+    });
+    s += '<rect x="'+X(930)+'" y="'+top+'" width="'+(X(960)-X(930))+'" height="'+ph+'" fill="var(--disc)" opacity="0.08"/>';
+    s += '<rect x="'+X(960)+'" y="'+top+'" width="'+(X(1020)-X(960))+'" height="'+ph+'" fill="var(--brk)" opacity="0.08"/>';
+    const labs = [
+      {n:'Pre 07:00', a:780, b:870},
+      {n:'AM KZ 08:30', a:870, b:930},
+      {n:'OR 09:30', a:930, b:960},
+      {n:'AM SB 10:00', a:960, b:1020},
+      {n:'NY AM', a:1020, b:1080}
+    ];
+    const placedL = [];
+    labs.forEach(L=>{
+      const cx = (X(L.a)+X(L.b))/2;
+      const lab = mobile ? ({'Pre 07:00':'Pre','AM KZ 08:30':'KZ','OR 09:30':'OR','AM SB 10:00':'SB','NY AM':'NY AM'}[L.n] || L.n) : L.n;
+      const w = lab.length * (mobile ? 6.2 : 7) + 8;
+      if(placedL.some(q => Math.abs(q.cx-cx) < (q.w+w)/2 + 4)) return;
+      placedL.push({cx, w});
+      s += '<text x="'+cx+'" y="16" text-anchor="middle" font-size="'+(mobile?10:12)+'" font-weight="700" fill="var(--dim)">'+lab+'</text>';
+    });
+  } else {
+    s += '<text x="'+(left+pw/2)+'" y="16" text-anchor="middle" font-size="12" font-weight="700" fill="var(--dim)">'+focused.n+' · '+focused.win+' NY</text>';
+  }
+
+  if(fvg){
+    const yt = Y(fvg.top), yb = Y(fvg.bottom);
+    const startOff = fvg.presented - sb.start;
+    const x0 = X(Math.max(a0, Math.min(b0, startOff)));
+    s += '<rect x="'+x0+'" y="'+yt+'" width="'+Math.max(0, X(b0)-x0)+'" height="'+Math.max(2, yb-yt)+'" fill="var(--frozen)" opacity="0.16"/>';
+    s += '<text x="'+(X(b0)-6)+'" y="'+(yt-4)+'" text-anchor="end" font-size="11" font-weight="700" fill="var(--frozen)">'+fpfvgLabel(todayF.day || day(fvg.presented))+'</text>';
+  }
+
+  if(focR){
+    s += '<line x1="'+left+'" x2="'+(left+pw)+'" y1="'+Y(focR.h)+'" y2="'+Y(focR.h)+'" stroke="var(--ink)" stroke-width="1" opacity="0.35"/>';
+    s += '<line x1="'+left+'" x2="'+(left+pw)+'" y1="'+Y(focR.l)+'" y2="'+Y(focR.l)+'" stroke="var(--ink)" stroke-width="1" opacity="0.35"/>';
+    s += '<line x1="'+left+'" x2="'+(left+pw)+'" y1="'+Y(focR.eq)+'" y2="'+Y(focR.eq)+'" stroke="var(--dim)" stroke-dasharray="4 4"/>';
+  }
+
+  const refStyle = {
+    asiaH:{c:'#2a7f78', t:'Asia H '},
+    asiaL:{c:'#2a7f78', t:'Asia L '},
+    lonH:{c:'#a8741a', t:'Lon H '},
+    lonL:{c:'#a8741a', t:'Lon L '},
+    mo:{c:'var(--mo)', t:'MO '}
+  };
+  const axis = [];
+  if(focR){
+    axis.push({y:Y(focR.h), text:fmt(focR.h)+'  High', color:'var(--ink)'});
+    axis.push({y:Y(focR.eq), text:fmt(focR.eq)+'  EQ', color:'var(--dim)'});
+    axis.push({y:Y(focR.l), text:fmt(focR.l)+'  Low', color:'var(--ink)'});
+  }
+  const offscale = [];
+  refs.forEach(rf=>{
+    const st = refStyle[rf.kind];
+    if(rf.on){
+      const y = Y(rf.level);
+      s += '<line x1="'+left+'" x2="'+(left+pw)+'" y1="'+y+'" y2="'+y+'" stroke="'+st.c+'" stroke-dasharray="5 4" stroke-width="1.3"/>';
+      axis.push({y, text: st.t + fmt(rf.level), color: st.c});
+    } else {
+      const dist = price==null ? '' : ' (' + fmtPts(price - rf.level) + ')';
+      offscale.push({above: rf.level > (focR ? focR.h : price), text: (rf.level > (price??rf.level) ? '▲ ' : '▼ ') + st.t + fmt(rf.level) + dist, color: st.c});
+    }
+  });
+
+  // price path
+  const pathEnd = Math.min(sb.start + b0, T);
+  const pathStart = sb.start + a0;
+  let d = '', area = '', pen = false, firstX = null, lastX = null;
+  for(let t=pathStart; t<pathEnd; t++){
+    if(t+1 > T) break;
+    const bar = I.map.get(t);
+    if(!bar){ pen=false; continue; }
+    const x = X(t - sb.start + 0.5);
+    const y = Y(bar.c);
+    d += (pen ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+    if(!pen){ if(firstX==null) firstX = x; }
+    lastX = x;
+    pen = true;
+  }
+  if(d){
+    s += '<path d="'+d+'" fill="none" stroke="var(--ink)" stroke-width="1.6"/>';
+  }
+
+  // time ticks hourly within window
+  const ticks = [];
+  let m = Math.ceil(a0 / 60) * 60;
+  if(a0 % 60 !== 0) ticks.push(a0);
+  for(; m <= b0; m += 60) ticks.push(m);
+  if(ticks[ticks.length-1] !== b0) ticks.push(b0);
+  ticks.forEach(mm => {
+    const x = X(mm);
+    const clock = (18*60 + mm) % 1440;
+    const lab = pad(Math.floor(clock/60)) + ':' + pad(clock%60);
+    s += '<line x1="'+x+'" x2="'+x+'" y1="'+(top+ph)+'" y2="'+(top+ph+4)+'" stroke="var(--rule)"/>';
+    const anchor = mm===a0 ? 'start' : mm===b0 ? 'end' : 'middle';
+    s += '<text x="'+x+'" y="'+(top+ph+18)+'" text-anchor="'+anchor+'" font-size="'+(mobile?10:11)+'" fill="var(--dim)">'+lab+'</text>';
+  });
+
+  // offscale pills
+  let offTop = top + 8, offBot = top + ph - 22;
+  offscale.forEach(o => {
+    const tw = o.text.length * 6.1 + 12;
+    const x = left + 8;
+    const y = o.above ? offTop : offBot;
+    if(o.above) offTop += 20; else offBot -= 20;
+    s += '<rect x="'+x+'" y="'+y+'" width="'+tw+'" height="18" rx="9" fill="var(--bg)" stroke="'+o.color+'"/>';
+    s += '<text x="'+(x+6)+'" y="'+(y+13)+'" font-size="11" font-weight="700" fill="'+o.color+'">'+o.text+'</text>';
+  });
+
+  // price point
+  const live = A.mode === 'live';
+  if(price != null){
+    let pointOff = off;
+    const inFocus = off >= a0 && off <= b0;
+    let xp, labelTime = HM(T);
+    if(inFocus){
+      xp = X(off);
+    } else if(pxBar){
+      const po = pxBar.t - sb.start;
+      if(po >= a0 && po <= b0) xp = X(Math.min(b0, po + 0.5));
+      else xp = X(b0);
+      labelTime = HM(pxBar.t);
+    } else xp = X(b0);
+    const yp = Y(price);
+    s += '<line x1="'+xp+'" x2="'+xp+'" y1="'+top+'" y2="'+(top+ph)+'" stroke="var(--ink)" stroke-dasharray="3 3" opacity="0.7"/>';
+    s += '<line x1="'+left+'" x2="'+(left+pw)+'" y1="'+yp+'" y2="'+yp+'" stroke="var(--ink)" stroke-dasharray="3 3" opacity="0.55"/>';
+    s += '<circle cx="'+xp+'" cy="'+yp+'" r="8" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.6"/>';
+    s += '<circle cx="'+xp+'" cy="'+yp+'" r="4" fill="var(--ink)"/>';
+    let call = fmt(price) + ' · ' + labelTime + ' NY';
+    if(live && pxBar && pxBar.t < T - 2){
+      call = fmt(price) + ' · last bar ' + HM(pxBar.t) + ' NY';
+    }
+    const cw = call.length * 6.4 + 14;
+    let bx = xp + 12;
+    if(bx + cw > left + pw - 4) bx = xp - 12 - cw;
+    if(bx < left + 2) bx = left + 2;
+    let by = yp - 28;
+    if(by < top + 4) by = yp + 12;
+    // high contrast pill: dark bg + light text in light mode; bright bg + dark text in dark mode
+    const dark = A.theme === 'dark';
+    const pillBg = dark ? '#f4f1ea' : '#1b1a17';
+    const pillFg = dark ? '#1b1a17' : '#fffdf8';
+    s += '<rect x="'+bx+'" y="'+by+'" width="'+cw+'" height="20" rx="10" fill="'+pillBg+'"/>';
+    s += '<text x="'+(bx+7)+'" y="'+(by+14)+'" font-size="12" font-weight="800" style="fill:'+pillFg+'">'+call+'</text>';
+  }
+
+  axis.sort((a,b)=>a.y-b.y);
+  for(let i=1;i<axis.length;i++){
+    if(axis[i].y - axis[i-1].y < 16) axis[i].y = axis[i-1].y + 16;
+  }
+  // if pushed past bottom, shift up
+  if(axis.length && axis[axis.length-1].y > top+ph-2){
+    const shift = axis[axis.length-1].y - (top+ph-2);
+    axis.forEach(L => L.y -= shift);
+  }
+  axis.forEach(L => {
+    s += '<text x="'+(left+pw+6)+'" y="'+(L.y+4)+'" font-size="'+(mobile?10:11)+'" font-weight="700" fill="'+L.color+'">'+L.text+'</text>';
+  });
+
+  s += '<rect x="'+left+'" y="'+top+'" width="'+pw+'" height="'+ph+'" fill="none" stroke="var(--rule)"/>';
+  svg.innerHTML = s;
+}
+
 function renderSessions(I, T, price, mo, pxBar, todayF){
   const sb = sessionBounds(T);
   const off = T - sb.start;
@@ -1519,16 +1931,14 @@ function renderSessions(I, T, price, mo, pxBar, todayF){
   if(!inDay){
     $('phNow').textContent = 'Outside the trade day · maintenance 17:00–18:00 NY';
     $('phTime').textContent = '';
-    $('phNext').textContent = '';
   } else {
     const elapsed = off - cur.a;
     const remain = cur.b - off;
     const next = PHASES[idx+1];
     $('phNow').textContent = cur.n + ' · ' + cur.win + ' NY';
     $('phTime').textContent = durTxt(elapsed) + ' elapsed · ' + durTxt(remain) + ' left in this phase';
-    $('phNext').textContent = next ? 'Next: ' + next.n + ' · ' + next.win + ' · in ' + durTxt(remain) : 'Next: Asia · 18:00 NY · in ' + durTxt(remain);
   }
-  drawSessionPlot(I, T, price, mo, pxBar, todayF, sb, off, idx, inDay);
+  renderSessionFocus(I, T, price, mo, pxBar, todayF);
   const clock = mod(T);
   const active = LZWIN.filter(w => clock >= w.a && clock < w.b);
   $('phWins').innerHTML = active.length
@@ -1589,7 +1999,6 @@ function render(){
   const T = A.mode==='live' ? liveNow.t : A.t;
   setPressed('inst', A.inst);
   setPressed('mode', A.mode);
-  setPressed('phaseview', A.phaseView);
   applyTheme();
   $('replaybar').style.display = A.mode==='replay' ? '' : 'none';
   $('scr').style.display = A.mode==='replay' ? '' : 'none';
@@ -1876,7 +2285,7 @@ function render(){
 $('inst').onclick = e => { const b=e.target.closest('button'); if(!b) return; A.inst=b.dataset.v; render(); };
 $('mode').onclick = e => { const b=e.target.closest('button'); if(!b) return; A.mode=b.dataset.v; if(A.mode==='live') stop(); render(); };
 $('theme').onclick = e => { const b=e.target.closest('button'); if(!b) return; A.theme=b.dataset.v; render(); };
-$('phaseview').onclick = e => { const b=e.target.closest('button'); if(!b) return; setPhaseView(b.dataset.v); };
+$('sessbar').onclick = e => { const b=e.target.closest('button'); if(!b) return; A.sessionFocus = b.dataset.k; render(); };
 $('back').onclick = () => { A.mode='replay'; go(A.t-1); };
 $('fwd').onclick = () => { A.mode='replay'; go(A.t+1); };
 $('play').onclick = () => {
@@ -1898,7 +2307,6 @@ $('time').onchange = e => {
 };
 $('formDet').addEventListener('toggle', () => render());
 addEventListener('keydown', e => {
-  if(!e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|SELECT/.test(e.target.tagName) && ['1','2','3','4','5'].includes(e.key)){ setPhaseView(e.key); e.preventDefault(); return; }
   if(A.mode!=='replay' || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT/.test(e.target.tagName)) return;
   if(e.key==='ArrowLeft') go(A.t-1);
   else if(e.key==='ArrowRight') go(A.t+1);
