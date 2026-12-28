@@ -341,11 +341,11 @@ svg .d{fill:var(--dim)}
 
 <section class="sec" aria-label="FPFVG definition">
  <h2>FPFVG definition &amp; rules</h2>
- <p class="lead">First Presented FVG is the first valid 1-minute fair value gap whose first candle opens at or after 09:30 New York, through the 16:00 NY cash close.</p>
+ <p class="lead">First Presented FVG is the first 1-minute fair value gap whose gap candle (C2) is 09:31 New York or later, presented by 10:00. These are raw gaps: displacement and market structure shift are not tested.</p>
  <div class="rules">
   <div>
    <h3>Three completed 1-minute candles</h3>
-   <p>C1, C2 and C3 are consecutive clock minutes. C1 opens at or after 09:30 NY and C3 closes by 16:00 NY. The gap is presented when C3 closes. Until that close, today stays <b>Pending · Waiting for first 1m FVG after 09:30 NY</b>. Replay never looks at a bar that has not closed.</p>
+   <p>C1, C2 and C3 are consecutive clock minutes. C1 opens at 09:30 NY at the earliest, so C2 is 09:31 or later, and C3 closes by 10:00 NY. If a bar is missing, the day shows <b>NO DATA</b>. The gap is presented when C3 closes. Until that close, today stays <b>Pending · Waiting for first 1m FVG after 09:30 NY</b>. Replay never looks at a bar that has not closed.</p>
    <ul>
     <li><b>Bullish FVG (BISI)</b> — Buy-Side Imbalance, Sell-Side Inefficiency: C3.low &gt; C1.high, by at least one 0.25 tick. Bottom = C1.high, Top = C3.low.</li>
     <li><b>Bearish FVG (SIBI)</b> — Sell-Side Imbalance, Buy-Side Inefficiency: C3.high &lt; C1.low, by at least one 0.25 tick. Bottom = C3.high, Top = C1.low.</li>
@@ -359,11 +359,11 @@ svg .d{fill:var(--dim)}
     <li><b>Touched edge</b> — a later wick tags the near edge but does not trade through it, so fill depth is 0%.</li>
     <li><b>Partially filled (X%)</b> — price entered the gap. Depth is the deepest penetration from the near edge toward the far edge. CE touched means the wick reached the 50% midpoint.</li>
     <li><b>Fully filled</b> — bullish: a later low ≤ Bottom. Bearish: a later high ≥ Top.</li>
-    <li><b>Inverted (IFVG)</b> — a later completed 1-minute bar closes through the opposite side. Bullish FVG with close &lt; Bottom becomes a bearish IFVG. Bearish FVG with close &gt; Top becomes a bullish IFVG. The inversion time is that bar's close.</li>
+    <li><b>Inversion (IFVG)</b> — a 1-minute close beyond the far side is only a failure. Price must then return, with a body holding the inverted side of CE, to confirm the inversion. A later close back through the gap marks it broken.</li>
    </ul>
    <p style="margin-top:8px">Price relation uses the latest completed 1-minute close: above the gap, inside the upper half (above CE), at CE, inside the lower half (below CE), or below the gap.</p>
    <p style="margin-top:8px"><b>Date label.</b> Each First Presented FVG is named by its trading date as day/month, without leading zeros, followed by FPFVG. 18 December is <b>18/12 FPFVG</b>. 12 April is <b>12/4 FPFVG</b>. 23 December is <b>23/12 FPFVG</b>.</p>
-   <p style="margin-top:8px"><b>Midnight Open</b> is the open of the 00:00 NY bar. On several Tuesday–Friday dates this file has no prints from 00:00 to 00:08, so the first print at or after 00:00 (usually 00:09) is used and labelled. <b>Core ranges</b> are fixed anchors. <b>Previous Month</b> is the prior calendar month of trading days, from the evening open that starts the month through 17:00 NY on its last trading day. <b>Previous Week</b> is the prior completed week, Sunday 18:00 NY to Friday 17:00 NY, and stays fixed all week. <b>Previous Day</b> is the prior completed trading day, 18:00 → 17:00 NY, skipping weekends and closed days, so Monday uses Friday unless Friday was closed. It stays fixed all day.</p>
+   <p style="margin-top:8px"><b>Midnight Open</b> is the open of the 00:00 NY bar. If that bar is missing it shows <b>MISSING</b>, and no later print is used. <b>Core ranges</b> are fixed anchors. A range with under 95% of its bars is marked INCOMPLETE and left out of the alignment. <b>Previous Month</b> is the prior calendar month of trading days, from the evening open that starts the month through 17:00 NY on its last trading day. <b>Previous Week</b> is the prior completed week, Sunday 18:00 NY to Friday 17:00 NY, and stays fixed all week. <b>Previous Day</b> is the prior completed trading day, 18:00 → 17:00 NY, skipping weekends and closed days, so Monday uses Friday unless Friday was closed. It stays fixed all day.</p>
   </div>
  </div>
 </section>
@@ -380,8 +380,14 @@ try{
   RAW = JSON.parse(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
 }catch(e){ $('foot').textContent = 'Could not unpack embedded prices: ' + e.message; return; }
 
-const NYOFF = 300; // December 2026 is EST
-const nyOf = e => e - NYOFF;
+// Epoch minutes (UTC) -> New York wall-clock minutes, following US daylight-saving rules.
+const DSTC = {};
+function dstSpan(y){
+  if(DSTC[y]) return DSTC[y];
+  const sun = (m,n) => { const w = new Date(Date.UTC(y,m,1)).getUTCDay(); return 1 + (7-w)%7 + (n-1)*7; };
+  return DSTC[y] = [Date.UTC(y,2,sun(2,2),7)/60000, Date.UTC(y,10,sun(10,1),6)/60000];
+}
+const nyOf = e => { const [a,b] = dstSpan(new Date(e*60000).getUTCFullYear()); return e - (e>=a && e<b ? 240 : 300); };
 const D = 1440;
 const day = t => Math.floor(t / D);
 const mod = t => ((t % D) + D) % D;
@@ -425,7 +431,7 @@ for(const k of ['NQ','ES']){
   const map = new Map();
   rows.forEach(r => map.set(r.t, r));
   const hrs = (RAW.h60[k]||[]).map(x => ({t:nyOf(x[0]), o:x[1], h:x[2], l:x[3], c:x[4], ht:nyOf(x[5]), lt:nyOf(x[6])}));
-  INST[k] = {rows, map, hrs, first:rows[0].t, lastEnd:rows[rows.length-1].t+1};
+  INST[k] = {rows, map, hrs, hset:new Set(hrs.map(h=>h.t)), first:rows[0].t, lastEnd:rows[rows.length-1].t+1};
 }
 const DATAEND = Math.max(INST.NQ.lastEnd, INST.ES.lastEnd);
 
@@ -460,16 +466,20 @@ function latestClose(I, T){
   return null;
 }
 
+/* ICT 2024 Mentorship, 17 Sep 2024 and Lecture 19 (28 Aug 2024): the earliest gap candle (C2) is 09:31, so C1 is 09:30 at the earliest.
+   The gap must be presented by 10:00. A missing bar stops the search, so a later gap is never called the first. */
 function findFPFVG(I, d, T){
   const open = d*D + hm(9,30);
-  const end = d*D + hm(16,0);
+  const end = d*D + hm(10,0);
   if(T <= open) return {pending:true, reason:'before'};
   for(let c1 = open; c1 + 3 <= end; c1++){
     const c2 = c1+1, c3 = c1+2;
     if(c3 + 1 > T) return {pending:true, reason:'waiting'};
-    if(c3 + 1 > end) break;
     const A = I.map.get(c1), B = I.map.get(c2), C = I.map.get(c3);
-    if(!A || !B || !C) continue;
+    if(!A || !B || !C){
+      const miss = !A ? c1 : !B ? c2 : c3;
+      return {none:true, nodata:true, miss, stale: miss >= I.lastEnd, day:d};
+    }
     let type=null, bottom, top;
     if(C.l > A.h){ type='BISI'; bottom=A.h; top=C.l; }
     else if(C.h < A.l){ type='SIBI'; bottom=C.h; top=A.l; }
@@ -477,8 +487,28 @@ function findFPFVG(I, d, T){
       return {pending:false, type, c1, c2, c3, presented:c3+1, bottom, top, ce:(bottom+top)/2, width:top-bottom, A, B, C, day:d};
     }
   }
-  if(T < end) return {pending:true, reason:'waiting'};
   return {none:true, day:d};
+}
+
+/* Inversion lifecycle. A close beyond the far side is only a failure. ICT (Month 10, Inversion FVG Breakaway; Opening Range Theory)
+   needs price to return with bodies holding the inverted side of CE; wicks may go further.
+   Inference: confirmation is judged on the first 1-minute body that returns to the gap. */
+function inversion(I, f, T){
+  const bull = f.type==='BISI';
+  let fail=null, ret=null, conf=null, over=null, brk=null;
+  for(let t = f.presented; t + 1 <= T; t++){
+    const b = I.map.get(t);
+    if(!b) continue;
+    if(fail==null){ if(bull ? b.c < f.bottom : b.c > f.top) fail = t; continue; }
+    const back = bull ? b.c > f.top : b.c < f.bottom;
+    if(!(b.h >= f.bottom && b.l <= f.top) && !back) continue;
+    if(ret==null) ret = t;
+    if(back){ brk = t; break; }
+    if(conf==null && over==null){ if(bull ? b.c <= f.ce : b.c >= f.ce) conf = t; else over = t; }
+  }
+  const side = bull ? 'Bearish IFVG' : 'Bullish IFVG';
+  const state = fail==null ? '' : ret==null ? 'Failed, not returned' : conf!=null ? (brk!=null ? 'IFVG confirmed, later broken' : side+' confirmed') : brk!=null ? 'Not confirmed, broken' : 'Returned, not confirmed';
+  return {fail, ret, conf, brk, state, active: conf!=null && brk==null};
 }
 
 function mitigation(I, f, T){
@@ -508,14 +538,14 @@ function mitigation(I, f, T){
     if(inv && invT==null){ invT = t; invClose = t+1; }
   }
   let status, label;
-  if(invT!=null){
-    status='Inverted';
-    label = 'Inverted · ' + (bull ? 'Bearish IFVG' : 'Bullish IFVG');
-  }else if(fullT!=null){ status='Fully Filled'; label='Fully filled'; }
+  const inv = inversion(I, f, T);
+  if(fullT!=null){ status='Fully Filled'; label='Fully filled'; }
   else if(first!=null && pen<=1e-9){ status='Touched'; label='Touched edge'; }
   else if(first!=null){ status='Partially Filled'; label='Partially filled ('+pct(pen)+'%)'; }
   else { status='Untouched'; label='Untouched'; }
-  return {status, label, pen, first, ceT, fullT, invT, invClose, ceTouched: ceT!=null};
+  if(inv.state) label += ' · ' + inv.state;
+  if(inv.active) status = 'Inverted';
+  return {status, label, inv, pen, first, ceT, fullT, invT, invClose, ceTouched: ceT!=null};
 }
 
 function relation(p, f){
@@ -544,17 +574,31 @@ function midnight(I, T){
   if(exact){
     return {price:exact.o, t:t0, exact:true, note:'Open of the 00:00 NY 1-minute bar.'};
   }
-  // first bar at or after 00:00, before 09:30 if possible, else first bar of the calendar day
   for(let t=t0; t < t0 + D && t < T; t++){
     const b = I.map.get(t);
-    if(b){
-      return {price:b.o, t, exact:false, note:'No 00:00 NY 1-minute bar in ohlc_data.db. First print '+HM(t)+' NY, open '+fmt(b.o)+'.'};
-    }
+    if(b) return {none:true, missing:true, note:'The 00:00 NY bar is missing. First print is '+HM(t)+' NY, open '+fmt(b.o)+', not used as Midnight Open.'};
   }
   if(T <= t0 + hm(9,30)) return {pending:true, note:'No print at or after 00:00 NY yet.'};
   return {none:true, note:'No print found for this calendar date.'};
 }
 
+// Data-quality setting, not an ICT rule.
+const MIN_COVERAGE = 0.95;
+// Session length in minutes for shortened or closed trade dates. Extend this list each year.
+const SHORT_DAYS = {'2026-11-26':1140, '2026-11-27':1200, '2026-12-24':1140, '2026-12-25':0, '2027-01-01':0};
+function dayLength(d){ const wd = ymd(d).wd; if(wd===0||wd===6) return 0; const k = iso(d); return k in SHORT_DAYS ? SHORT_DAYS[k] : 1380; }
+function addCoverage(I, r){
+  if(!r) return r;
+  let exp = 0, got = 0;
+  for(let d = day(r.start)+1; d*D - 360 < r.end; d++){
+    const len = dayLength(d), a = d*D - 360;
+    exp += len;
+    for(let t=a; t<a+len; t++){ if(t >= I.first ? I.map.has(t) : I.hset.has(t - mod(t)%60)) got++; }
+  }
+  r.cov = exp ? got/exp : 0;
+  r.inc = r.cov < MIN_COVERAGE;
+  return r;
+}
 function weekStartSunday(t){
   // Sunday 18:00 NY that begins the trading week containing t, or the upcoming week if weekend.
   let d = day(t);
@@ -596,7 +640,7 @@ function priorWeek(I, T){
     if(h.t < first1) consider(h.h, h.l, h.ht, h.lt);
   }
   if(!isFinite(hi.v) || !isFinite(lo.v)) return null;
-  return {start, end, high:hi.v, low:lo.v, ht:hi.t, lt:lo.t, eq:(hi.v+lo.v)/2, width:hi.v-lo.v};
+  return addCoverage(I, {start, end, high:hi.v, low:lo.v, ht:hi.t, lt:lo.t, eq:(hi.v+lo.v)/2, width:hi.v-lo.v});
 }
 
 
@@ -623,7 +667,7 @@ function spanHL(I, a, b, T){
     if(h.lt >= a && h.lt < b) consider(-Infinity, h.l, null, h.lt);
   }
   if(!isFinite(hi.v) || !isFinite(lo.v)) return null;
-  return {start:a, end:b, high:hi.v, low:lo.v, ht:hi.t, lt:lo.t, eq:(hi.v+lo.v)/2, width:hi.v-lo.v};
+  return addCoverage(I, {start:a, end:b, high:hi.v, low:lo.v, ht:hi.t, lt:lo.t, eq:(hi.v+lo.v)/2, width:hi.v-lo.v});
 }
 function prevMonthWindow(T){
   const td = tradeDateOf(T);
@@ -648,19 +692,9 @@ function prevMonth(I, T){
   return Object.assign(r, w);
 }
 function prevDay(I, T){
-  const td = tradeDateOf(T);
-  const days = TDS[A.inst] || [];
+  // Previous trade date by calendar, never an older day that happens to have bars.
   let prev = null;
-  for(const d of days){
-    if(d < td && d*D + hm(17,0) <= T) prev = d;
-  }
-  if(prev==null){
-    let d = td - 1;
-    for(let i=0;i<10;i++, d--){
-      const wd = ymd(d).wd;
-      if(wd>=1 && wd<=5){ prev = d; break; }
-    }
-  }
+  for(let d = tradeDateOf(T) - 1, i = 0; i < 10; i++, d--){ if(dayLength(d) > 0){ prev = d; break; } }
   if(prev==null) return null;
   const start = prev*D - 360;
   const end = prev*D + hm(17,0);
@@ -670,6 +704,7 @@ function prevDay(I, T){
 }
 function relCore(price, r, hiName, loName){
   if(!r || price==null) return 'Unavailable';
+  if(r.inc) return 'INCOMPLETE · '+(r.cov*100).toFixed(1)+'% of bars';
   if(price > r.high + 1e-9) return 'Above '+hiName+' '+fmtPts(price-r.high)+' pts';
   if(price < r.low - 1e-9) return 'Below '+loName+' '+fmtPts(price-r.low)+' pts';
   const pos = r.width ? (price-r.low)/r.width*100 : 50;
@@ -743,14 +778,10 @@ function go(t){ A.t = clampT(t); render(); }
 function stop(){ if(A.playing){ clearInterval(A.playing); A.playing=null; $('play').textContent='Play'; } }
 
 function storeFor(I, T){
-  const days = tradingDays(I);
   const td = tradeDateOf(T);
-  let idx = days.indexOf(td);
-  if(idx < 0){
-    idx = days.findIndex(d => d > td);
-    if(idx < 0) idx = days.length;
-    idx -= 1;
-  }
+  const days = tradingDays(I).filter(d => d <= td);
+  if(days[days.length-1] !== td) days.push(td); // today comes from the clock, even with no bars
+  const idx = days.length - 1;
   const out = [];
   for(let k=0;k<7;k++){
     const j = idx - k;
@@ -1024,10 +1055,12 @@ function ctable(f){
 
 /* Session phases across the trade day 18:00 -> 17:00 NY.
    Windows named to match live-zones-ohlc.html where that file defines them.
-   Asia and London are not named there; Asia is 18:00-00:00 NY and London is 00:00-07:00 NY. */
+   Asia is 19:00-00:00 NY (ICT, Asian Range). London 02:00-07:00 NY is owner-defined. */
 const PHASES = [
-  {n:'Asia', s:'Asia', a:0, b:360, win:'18:00–00:00'},
-  {n:'London', s:'London', a:360, b:780, win:'00:00–07:00'},
+  {n:'Evening Open', s:'Eve', a:0, b:60, win:'18:00–19:00'},
+  {n:'Asia', s:'Asia', a:60, b:360, win:'19:00–00:00'},
+  {n:'Overnight', s:'O/N', a:360, b:480, win:'00:00–02:00'},
+  {n:'London', s:'London', a:480, b:780, win:'02:00–07:00'},
   {n:'NY Pre-Market', s:'Pre', a:780, b:870, win:'07:00–08:30'},
   {n:'NY AM Killzone', s:'AM KZ', a:870, b:930, win:'08:30–09:30'},
   {n:'NY AM Opening Range', s:'OR', a:930, b:960, win:'09:30–10:00'},
@@ -1546,7 +1579,7 @@ function drawSessionPlotAlt(I, T, price, mo, pxBar, todayF, sb, off, idx, inDay)
 
 
 const SESS5 = [
-  {k:'asia', n:'Asia', a:0, b:360, win:'18:00–00:00'},
+  {k:'asia', n:'Asia', a:60, b:360, win:'19:00–00:00'},
   {k:'london', n:'London', a:480, b:780, win:'02:00–07:00'},
   {k:'nyam', n:'NY AM', a:780, b:1080, win:'07:00–12:00'},
   {k:'lunch', n:'NY Lunch', a:1080, b:1170, win:'12:00–13:30'},
@@ -1614,9 +1647,8 @@ function renderSessionFocus(I, T, price, mo, pxBar, todayF){
     const elapsed = off - cur.a;
     const remain = cur.b - off;
     const next = PHASES[idx+1];
-    const nextName = next ? next.n.replace('NY AM Silver Bullet','NY AM Silver Bullet') : 'Asia';
     const nextAt = next ? next.win.split('–')[0] : '18:00';
-    $('phTime').textContent = Math.round(elapsed) + 'm in · ' + Math.round(remain) + 'm left · Next: ' + (next ? next.n : 'Asia') + ' ' + nextAt;
+    $('phTime').textContent = Math.round(elapsed) + 'm in · ' + Math.round(remain) + 'm left · Next: ' + (next ? next.n : 'Evening Open') + ' ' + nextAt;
   }
 
   const asia = sessRange(I, sb, SESS5[0], T);
@@ -1624,7 +1656,6 @@ function renderSessionFocus(I, T, price, mo, pxBar, todayF){
   let activeIdx = -1;
   if(inDay){
     SESS5.forEach((s,i)=>{ if(off >= s.a && off < s.b) activeIdx = i; });
-    if(activeIdx < 0 && off >= 360 && off < 480) activeIdx = 1; // 00:00–02:00 sits with London
   }
   const active = activeIdx >= 0 ? SESS5[activeIdx] : null;
   const activeR = active ? sessRange(I, sb, active, T) : null;
@@ -1670,9 +1701,9 @@ function renderSessionFocus(I, T, price, mo, pxBar, todayF){
     let prog = 0;
     if(inDay){
       if(off >= s.b) status = 'Done';
-      else if(off >= s.a || (s.k==='london' && off >= 360 && off < 480)){
+      else if(off >= s.a){
         status = 'Live';
-        const a0 = (s.k==='london' && off < s.a) ? 360 : s.a;
+        const a0 = s.a;
         prog = Math.max(0, Math.min(1, (off - a0) / (s.b - a0)));
       }
     }
@@ -1697,7 +1728,7 @@ function renderSessionFocus(I, T, price, mo, pxBar, todayF){
   const cards = [];
   cards.push({k:'Asia H / L', v: asia ? fmt(asia.h) + ' / ' + fmt(asia.l) : 'Not printed', d: asia && price!=null ? distPhrase(price, asia.h, 'Asia H') + ' · ' + distPhrase(price, asia.l, 'Asia L') : ''});
   cards.push({k:'London H / L', v: lon ? fmt(lon.h) + ' / ' + fmt(lon.l) : 'Not printed', d: lon && price!=null ? distPhrase(price, lon.h, 'London H') + ' · ' + distPhrase(price, lon.l, 'London L') : ''});
-  cards.push({k:'Midnight Open', v: mo!=null ? fmt(mo) : 'Not printed', d: mo!=null && price!=null ? distPhrase(price, mo, 'MO') : ''});
+  cards.push({k:'Midnight Open', v: mo!=null ? fmt(mo) : 'Not available', d: mo!=null && price!=null ? distPhrase(price, mo, 'MO') : ''});
   cards.push({k: focused.n + ' H / EQ / L', v: focR ? fmt(focR.h) + ' / ' + fmt(focR.eq) + ' / ' + fmt(focR.l) : 'Not printed', d: focR && price!=null ? distPhrase(price, focR.eq, 'EQ') : ''});
   $('refcards').innerHTML = cards.map(c => '<div><span class="k">'+c.k+'</span><span class="v">'+c.v+'</span><span class="d">'+c.d+'</span></div>').join('');
 
@@ -1970,7 +2001,7 @@ const mon = prevMonth(I, T);
       nums = 'High <b>'+fmt(r.high)+'</b> · '+stamp(r.ht)+'<br>50% EQ <b>'+fmt(r.eq)+'</b><br>Low <b>'+fmt(r.low)+'</b> · '+stamp(r.lt)+'<br>Width <b>'+fmt(r.width)+' pts</b>';
     } else nums = '<span class="dim">Range unavailable.</span>';
     html.push('<div class="srrow" data-range="'+d.key+'">'
-      + '<div><h3>'+d.name+'</h3><div class="win">'+d.win+'</div><span class="fixed">'+d.badge+'</span></div>'
+      + '<div><h3>'+d.name+'</h3><div class="win">'+d.win+'</div><span class="fixed">'+(r && r.inc ? 'INCOMPLETE' : d.badge)+'</span></div>'
       + '<div>'+coreBar(r, price, mo, d.loLab, d.hiLab)+'</div>'
       + '<div><div class="srrel">'+rel+'</div><div class="srnums">'+nums+'</div></div>'
       + '</div>');
@@ -2049,10 +2080,21 @@ function render(){
     renderAnatomy(null, price);
     $('c123').innerHTML = ctable(null);
     $('formNote').textContent = (today ? fpfvgLabel(today.d) : 'FPFVG') + ' is not presented yet. No later candle is used.';
+  }else if(tf.nodata){
+    dir.textContent = 'NO DATA';
+    dir.className = 'dir pend';
+    const lastTxt = xday(I.lastEnd-1)+' '+HM(I.lastEnd-1)+' NY';
+    $('todayMeta').textContent = tf.stale ? 'Saved bars end '+lastTxt+'. This session cannot be checked.' : 'The '+HM(tf.miss)+' NY bar is missing, so the first gap cannot be verified.';
+    $('headline').textContent = 'No data for '+fpfvgLabel(today.d);
+    $('headline').style.color = 'var(--dim)';
+    $('subrel').textContent = '';
+    renderAnatomy(null, price);
+    $('c123').innerHTML = ctable(null);
+    $('formNote').textContent = '';
   }else if(tf.none){
     dir.textContent = 'NO FVG';
     dir.className = 'dir pend';
-    $('todayMeta').textContent = 'No 1-minute FVG formed after 09:30 NY on this trading day.';
+    $('todayMeta').textContent = 'No 1-minute FVG was presented by 10:00 NY on this trading day.';
     $('headline').textContent = 'No ' + (today ? fpfvgLabel(today.d) : 'First Presented FVG') + ' on this trading day';
     $('subrel').textContent = '';
     renderAnatomy(null, price);
@@ -2109,7 +2151,7 @@ function render(){
 
   // midnight
   if(moPx==null){
-    $('moPx').textContent = mo && mo.pending ? 'Not printed yet' : 'Unavailable';
+    $('moPx').textContent = mo && mo.pending ? 'Not printed yet' : mo && mo.missing ? 'MISSING' : 'Unavailable';
     $('moRel').textContent = mo ? mo.note : '—';
     $('moBadge').innerHTML = '';
     $('moNote').textContent = '';
@@ -2141,7 +2183,7 @@ function render(){
   const bits = [];
   const lines = [];
   if(moPx==null || price==null){
-    bits.push('Midnight Open unavailable');
+    bits.push('Midnight Open ' + (mo && mo.missing ? 'missing' : 'unavailable'));
     lines.push(['Midnight Open', '—', 'Unavailable', '']);
   }else{
     const diff = price - moPx;
@@ -2151,6 +2193,7 @@ function render(){
   }
   function pushRange(label, r, hiName, loName, eqName){
     if(!r || price==null){ bits.push(label+' unavailable'); lines.push([label, '—', 'Unavailable', '']); return; }
+    if(r.inc){ bits.push(label.replace(' EQ','')+' range incomplete'); lines.push([label, '—', 'Incomplete, '+(r.cov*100).toFixed(1)+'% of bars', '']); return; }
     let bit, side, cls='';
     if(price > r.high + 1e-9){ bit = 'Above '+hiName; side = 'Above '+hiName+' '+fmtPts(price-r.high); cls='prem'; }
     else if(price < r.low - 1e-9){ bit = 'Below '+loName; side = 'Below '+loName+' '+fmtPts(price-r.low); cls='disc'; }
@@ -2204,7 +2247,8 @@ function render(){
     if(!f || f.pending){
       cells = [tag, wdOf(r.d), '—', 'Pending', '—','—','—','—', 'Pending', '—','—','Pending'];
     }else if(f.none){
-      cells = [tag, wdOf(r.d), '—', 'None', '—','—','—','—', 'No FVG', '—','—','None'];
+      const nd = f.nodata ? 'NO DATA' : 'None';
+      cells = [tag, wdOf(r.d), '—', nd, '—','—','—','—', f.nodata ? 'NO DATA' : 'No FVG', '—','—', nd];
     }else{
       const edge = nearestEdgeDist(price, f);
       const edgeSigned = price > f.top ? price-f.top : price < f.bottom ? price-f.bottom : edge;
@@ -2234,7 +2278,7 @@ function render(){
           + '<p>First touch: '+(mt.first!=null ? WDM(day(mt.first))+' '+HM(mt.first)+' bar' : 'none')+'</p>'
           + '<p>CE touched: '+(mt.ceT!=null ? WDM(day(mt.ceT))+' '+HM(mt.ceT)+' bar' : 'no')+'</p>'
           + '<p>Fully filled: '+(mt.fullT!=null ? WDM(day(mt.fullT))+' '+HM(mt.fullT)+' bar' : 'no')+'</p>'
-          + '<p>Inverted: '+(mt.invT!=null ? WDM(day(mt.invT))+' '+HM(mt.invT)+' bar, close '+HM(mt.invClose) : 'no')+'</p>'
+          + [['Closed beyond far side','fail'],['Returned to gap','ret'],['IFVG confirmed, body held CE','conf'],['Closed back through','brk']].map(([n,k]) => '<p>'+n+': '+(mt.inv[k]!=null ? WDM(day(mt.inv[k]))+' '+HM(mt.inv[k])+' bar' : 'no')+'</p>').join('')
           + '<p>Deepest fill: '+pct(mt.pen)+'%</p>';
       }else times = '<p>Not presented at this replay time.</p>';
       td.innerHTML = '<div class="mini"><svg class="minichart" data-day="'+r.d+'"></svg><div><table><thead><tr><th>Candle</th><th>Time</th><th>Open</th><th>High</th><th>Low</th><th>Close</th></tr></thead><tbody>'+ctable(f)+'</tbody></table>'+times+'</div></div>';
