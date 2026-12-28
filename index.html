@@ -150,6 +150,8 @@ svg .d{fill:var(--dim)}
 .phticks{position:relative;height:18px;margin-top:2px}
 .phticks span{position:absolute;transform:translateX(-50%);font-size:11px;color:var(--dim);white-space:nowrap}
 .winsline{margin-top:6px;font-size:14px}
+#xyplot{display:block;width:100%;height:460px;margin-top:8px}
+
 
 .h2sub{font-weight:500;color:var(--dim);font-size:15px;margin-left:8px}
 .alignsum{font-size:clamp(20px,2.2vw,28px)}
@@ -164,9 +166,9 @@ svg .d{fill:var(--dim)}
 .srrow .fixed{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--ink);padding:0 6px;margin-top:6px}
 .srbar{height:78px}
 .sr{padding:16px 20px 8px}
-.srrow{display:grid;grid-template-columns:210px minmax(220px,1.2fr) minmax(240px,1fr);gap:8px 18px;align-items:center;padding:12px 0;border-top:1px solid var(--rule)}
+.srrow{display:grid;grid-template-columns:292px minmax(220px,1.2fr) minmax(240px,1fr);gap:8px 18px;align-items:center;padding:12px 0;border-top:1px solid var(--rule)}
 .srrow h3{font-size:16px}
-.srrow .win{color:var(--dim);font-size:13px}
+.srrow .win{color:var(--dim);font-size:13px;white-space:nowrap}
 .badge2{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--rule);padding:0 6px;margin-top:4px}
 .badge2.done{color:var(--dim)}
 .badge2.prog{color:var(--yes);border-color:var(--yes)}
@@ -213,9 +215,7 @@ svg .d{fill:var(--dim)}
   <div id="phTime"></div>
   <div id="phNext"></div>
  </div>
- <div class="phnames" id="phnames"></div>
- <div class="phbar" id="phbar"></div>
- <div class="phticks" id="phticks"></div>
+ <svg id="xyplot" role="img" aria-label="Session phases and ranges, time by price"></svg>
  <p class="winsline" id="phWins"></p>
 </section>
 
@@ -1041,7 +1041,179 @@ function srBar(r, price, mo){
   html += '<span class="lab" style="left:'+H+'%">'+fmt(r.h)+'<small>High</small></span>';
   return '<div class="srbar">'+html+'</div>';
 }
-function renderSessions(I, T, price, mo){
+
+function drawSessionPlot(I, T, price, mo, pxBar, todayF, sb, off, idx, inDay){
+  const svg = $('xyplot');
+  const W = Math.max(640, svg.clientWidth || 1100);
+  const H = 460;
+  svg.setAttribute('viewBox', '0 0 '+W+' '+H);
+  const left = 8, right = 108, top = 52, bot = 28;
+  const pw = W - left - right, ph = H - top - bot;
+  const X = m => left + (m/1380)*pw;
+  const dayR = rangeHL(I, sb.start, sb.end, T);
+  let yLo = dayR ? dayR.l : (price ?? 0);
+  let yHi = dayR ? dayR.h : (price ?? 1);
+  if(price!=null){ yLo = Math.min(yLo, price); yHi = Math.max(yHi, price); }
+  if(mo!=null){ yLo = Math.min(yLo, mo); yHi = Math.max(yHi, mo); }
+  const fvg = todayF && !todayF.pending && !todayF.none && todayF.presented!=null && todayF.presented <= T ? todayF : null;
+  if(fvg){ yLo = Math.min(yLo, fvg.bottom); yHi = Math.max(yHi, fvg.top); }
+  let span = Math.max(yHi - yLo, 1);
+  yLo -= span*0.10; yHi += span*0.10;
+  const Y = p => top + (yHi - p)/(yHi - yLo)*ph;
+
+  let s = '';
+  // phase columns
+  PHASES.forEach((p,i)=>{
+    const x0 = X(p.a), x1 = X(p.b);
+    const cur = inDay && i===idx;
+    const fill = cur ? 'var(--ink)' : (i%2 ? 'var(--pane)' : 'var(--bg)');
+    const op = cur ? '0.08' : (i%2 ? '0.9' : '0.0');
+    s += '<rect x="'+x0+'" y="'+top+'" width="'+Math.max(0,x1-x0)+'" height="'+ph+'" fill="'+fill+'" opacity="'+op+'"/>';
+    if(i>0) s += '<line x1="'+x0+'" x2="'+x0+'" y1="'+top+'" y2="'+(top+ph)+'" stroke="var(--rule)" stroke-width="1"/>';
+  });
+  s += '<rect x="'+left+'" y="'+top+'" width="'+pw+'" height="'+ph+'" fill="none" stroke="var(--rule)"/>';
+
+  // phase labels along the top, staggered to avoid overlap
+  const placed = [[], [], []];
+  PHASES.forEach((p,i)=>{
+    const mid = (p.a+p.b)/2;
+    const label = p.s;
+    const w = label.length*6.4 + 8;
+    let cx = X(mid);
+    cx = Math.max(left + w/2, Math.min(left+pw - w/2, cx));
+    let row = 0;
+    for(; row<3; row++){
+      const hit = placed[row].some(q => Math.abs(q.cx-cx) < (q.w+w)/2 + 4);
+      if(!hit) break;
+    }
+    if(row>2) row = 2;
+    placed[row].push({cx, w});
+    const y = 14 + row*15;
+    const cur = inDay && i===idx;
+    s += '<text x="'+cx+'" y="'+y+'" text-anchor="middle" font-size="12" font-weight="'+(cur?'800':'600')+'" fill="'+(cur?'var(--ink)':'var(--dim)')+'">'+label+'</text>';
+  });
+
+  // FPFVG band
+  if(fvg){
+    const x0 = X(Math.max(0, Math.min(1380, fvg.presented - sb.start)));
+    const x1 = X(1380);
+    const yt = Y(fvg.top), yb = Y(fvg.bottom);
+    s += '<rect x="'+x0+'" y="'+yt+'" width="'+Math.max(0,x1-x0)+'" height="'+Math.max(2, yb-yt)+'" fill="var(--frozen)" opacity="0.16"/>';
+    s += '<text x="'+(x1-6)+'" y="'+(yt-4)+'" text-anchor="end" font-size="11" fill="var(--frozen)" font-weight="700">'+fpfvgLabel(todayF.day || day(fvg.presented))+'</text>';
+  }
+
+  // session high / eq / low
+  if(dayR){
+    const yh = Y(dayR.h), yl = Y(dayR.l), ye = Y(dayR.eq);
+    s += '<line x1="'+left+'" x2="'+(left+pw)+'" y1="'+yh+'" y2="'+yh+'" stroke="var(--prem)" stroke-width="1" opacity="0.55"/>';
+    s += '<line x1="'+left+'" x2="'+(left+pw)+'" y1="'+yl+'" y2="'+yl+'" stroke="var(--disc)" stroke-width="1" opacity="0.55"/>';
+    s += '<line x1="'+left+'" x2="'+(left+pw)+'" y1="'+ye+'" y2="'+ye+'" stroke="var(--dim)" stroke-dasharray="5 4" stroke-width="1"/>';
+  }
+  if(mo!=null){
+    const ym = Y(mo);
+    s += '<line x1="'+left+'" x2="'+(left+pw)+'" y1="'+ym+'" y2="'+ym+'" stroke="var(--mo)" stroke-dasharray="6 4" stroke-width="1.4"/>';
+  }
+
+  // phase high-low boxes and close trace
+  const phasesOut = [];
+  let trace = '';
+  let pen = false;
+  PHASES.forEach((p,i)=>{
+    const a = sb.start + p.a, b = sb.start + p.b;
+    const r = (T <= a) ? null : rangeHL(I, a, b, T);
+    phasesOut.push({name:p.n, short:p.s, win:p.win, high:r&&r.h, low:r&&r.l, ht:r&&r.ht, lt:r&&r.lt});
+    if(r){
+      const x0 = X(p.a), x1 = X(p.b);
+      const cx = (x0+x1)/2;
+      const bw = Math.max(6, (x1-x0)*0.42);
+      const yt = Y(r.h), yb = Y(r.l);
+      const bh = Math.max(2, yb-yt);
+      s += '<rect x="'+(cx-bw/2)+'" y="'+yt+'" width="'+bw+'" height="'+bh+'" fill="var(--ink)" opacity="0.10" stroke="var(--ink)" stroke-opacity="0.55"/>';
+      s += '<line x1="'+(cx-bw/2-3)+'" x2="'+(cx+bw/2+3)+'" y1="'+yt+'" y2="'+yt+'" stroke="var(--ink)" stroke-width="1.6"/>';
+      s += '<line x1="'+(cx-bw/2-3)+'" x2="'+(cx+bw/2+3)+'" y1="'+yb+'" y2="'+yb+'" stroke="var(--ink)" stroke-width="1.6"/>';
+    }
+    const end = Math.min(b, T);
+    for(let t=a; t<end; t++){
+      if(t+1 > T) break;
+      const bar = I.map.get(t);
+      if(!bar){ pen=false; continue; }
+      const x = X(t - sb.start + 0.5);
+      const y = Y(bar.c);
+      trace += (pen ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+      pen = true;
+    }
+  });
+  if(trace) s += '<path d="'+trace+'" fill="none" stroke="var(--bar)" stroke-width="1.15" opacity="0.9"/>';
+
+  // right axis labels
+  const axisX = left + pw + 8;
+  function axisLabel(y, text, color, weight){
+    s += '<text x="'+axisX+'" y="'+(y+4)+'" font-size="11" font-weight="'+(weight||'600')+'" fill="'+color+'">'+text+'</text>';
+  }
+  const labels = [];
+  if(dayR){
+    labels.push({y:Y(dayR.h), text:fmt(dayR.h)+'  High', color:'var(--prem)', w:800});
+    labels.push({y:Y(dayR.eq), text:fmt(dayR.eq)+'  50% EQ', color:'var(--dim)', w:600});
+    labels.push({y:Y(dayR.l), text:fmt(dayR.l)+'  Low', color:'var(--disc)', w:800});
+  }
+  if(mo!=null) labels.push({y:Y(mo), text:fmt(mo)+'  MO', color:'var(--mo)', w:700});
+  labels.sort((a,b)=>a.y-b.y);
+  for(let i=1;i<labels.length;i++){
+    if(labels[i].y - labels[i-1].y < 13) labels[i].y = labels[i-1].y + 13;
+  }
+  labels.forEach(L => axisLabel(L.y, L.text, L.color, L.w));
+
+  // x ticks
+  const ticks = [[0,'18:00'],[360,'00:00'],[780,'07:00'],[930,'09:30'],[1080,'12:00'],[1170,'13:30'],[1320,'16:00'],[1380,'17:00']];
+  ticks.forEach(([m,lab])=>{
+    const x = X(m);
+    s += '<line x1="'+x+'" x2="'+x+'" y1="'+(top+ph)+'" y2="'+(top+ph+4)+'" stroke="var(--rule)"/>';
+    const anchor = m===0 ? 'start' : m===1380 ? 'end' : 'middle';
+    const clash = A.mode!=='live' && inDay && Math.abs(m - off) < 55;
+    if(!clash) s += '<text x="'+x+'" y="'+(top+ph+18)+'" text-anchor="'+anchor+'" font-size="11" fill="var(--dim)">'+lab+'</text>';
+  });
+
+  // price point
+  const live = A.mode==='live';
+  const pointOff = Math.max(0, Math.min(1380, off));
+  const pxOff = pxBar ? (pxBar.t - sb.start) : pointOff;
+  if(price!=null && inDay){
+    const xp = X(pointOff);
+    const yp = Y(price);
+    if(live){
+      s += '<line x1="'+xp+'" x2="'+xp+'" y1="'+top+'" y2="'+(top+ph)+'" stroke="var(--brk)" stroke-width="1.4"/>';
+      s += '<text x="'+(xp+5)+'" y="'+(top+14)+'" font-size="11" font-weight="800" fill="var(--brk)">NOW '+HM(T)+'</text>';
+      if(pxBar && pxOff >= 0 && pxOff <= 1380 && Math.abs(pxOff - pointOff) > 1){
+        const xb = X(pxOff + 0.5);
+        s += '<line x1="'+xb+'" x2="'+xp+'" y1="'+yp+'" y2="'+yp+'" stroke="var(--ink)" stroke-dasharray="4 3" stroke-width="1.2"/>';
+        s += '<circle cx="'+xb+'" cy="'+yp+'" r="3" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.2"/>';
+      }
+    } else {
+      s += '<line x1="'+xp+'" x2="'+xp+'" y1="'+yp+'" y2="'+(top+ph)+'" stroke="var(--ink)" stroke-dasharray="3 3" stroke-width="1"/>';
+      s += '<line x1="'+left+'" x2="'+xp+'" y1="'+yp+'" y2="'+yp+'" stroke="var(--ink)" stroke-dasharray="3 3" stroke-width="1"/>';
+      s += '<text x="'+xp+'" y="'+(top+ph+18)+'" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">'+HM(T)+' NY</text>';
+    }
+    s += '<circle cx="'+xp+'" cy="'+yp+'" r="8" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.4"/>';
+    s += '<circle cx="'+xp+'" cy="'+yp+'" r="4.2" fill="var(--ink)"/>';
+    let call = fmt(price) + ' · ' + HM(T) + ' NY';
+    if(live && pxBar && pxBar.t < T - 2){
+      const same = day(pxBar.t)===day(T);
+      call = fmt(price) + ' · last bar ' + (same ? '' : xday(pxBar.t)+' ') + HM(pxBar.t) + ' NY';
+    }
+    const cw = call.length*6.3 + 12;
+    let bx = xp + 12;
+    if(bx + cw > left+pw-4) bx = xp - 12 - cw;
+    let by = yp - 26;
+    if(by < top+4) by = yp + 12;
+    s += '<rect x="'+bx+'" y="'+by+'" width="'+cw+'" height="18" fill="var(--bg)" stroke="var(--ink)"/>';
+    s += '<text x="'+(bx+6)+'" y="'+(by+13)+'" font-size="12" font-weight="800">'+call+'</text>';
+  }
+  svg.innerHTML = s;
+  svg.__phases = phasesOut;
+  svg.__day = dayR;
+}
+
+function renderSessions(I, T, price, mo, pxBar, todayF){
   const sb = sessionBounds(T);
   const off = T - sb.start;
   let cur = null, idx = -1;
@@ -1059,25 +1231,7 @@ function renderSessions(I, T, price, mo){
     $('phTime').textContent = durTxt(elapsed) + ' elapsed · ' + durTxt(remain) + ' left in this phase';
     $('phNext').textContent = next ? 'Next: ' + next.n + ' · ' + next.win + ' · in ' + durTxt(remain) : 'Next: Asia · 18:00 NY · in ' + durTxt(remain);
   }
-  let bar = '';
-  PHASES.forEach((p,i)=>{
-    const w = (p.b-p.a)/1380*100;
-    const cls = !inDay ? '' : i<idx ? 'past' : i===idx ? 'cur' : '';
-    bar += '<i class="'+cls+'" style="width:'+w+'%" title="'+p.n+' '+p.win+'">'+(w>6.5?p.s:'')+'</i>';
-  });
-  if(inDay) bar += '<b class="now" style="left:'+(off/1380*100)+'%"></b>';
-  $('phbar').innerHTML = bar;
-  let labs='';
-  PHASES.forEach((p,i)=>{
-    const mid=(p.a+p.b)/2/1380*100;
-    const narrow=(p.b-p.a)/1380*100 <= 6.5;
-    if(!narrow) return;
-    const below = (i%2===1);
-    labs += '<span class="phlab'+(i===idx?' cur':'')+'" style="left:'+mid+'%;top:'+(below?16:0)+'px">'+p.s+'</span>';
-  });
-  $('phnames').innerHTML = labs;
-  const ticks = [[0,'18:00'],[360,'00:00'],[780,'07:00'],[930,'09:30'],[1080,'12:00'],[1170,'13:30'],[1320,'16:00'],[1380,'17:00']];
-  $('phticks').innerHTML = ticks.map(([m,lab]) => { const left=m/1380*100; const tf=m===0?'none':m===1380?'translateX(-100%)':'translateX(-50%)'; return '<span style="left:'+left+'%;transform:'+tf+'">'+lab+'</span>'; }).join('');
+  drawSessionPlot(I, T, price, mo, pxBar, todayF, sb, off, idx, inDay);
   const clock = mod(T);
   const active = LZWIN.filter(w => clock >= w.a && clock < w.b);
   $('phWins').innerHTML = active.length
@@ -1391,7 +1545,7 @@ function render(){
     candleSVG(svg, I, t0, Math.max(t1, t0+10), T, {f: row && row.f, mo: null}, {});
   });
 
-  window.__sessions = renderSessions(I, T, price, moPx);
+  window.__sessions = renderSessions(I, T, price, moPx, px, today && today.f);
 
   window.__fpfvg = {
     inst:A.inst, mode:A.mode, T, price, priceBar: px && px.t,
