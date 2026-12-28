@@ -332,6 +332,7 @@ function iso(d){ const x=ymd(d); return x.y+'-'+pad(x.m)+'-'+pad(x.dd); }
 const WDS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MOS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function WDM(d){ const x=ymd(d); return WDS[x.wd]+' '+x.dd+' '+MOS[x.m-1]; }
+function xday(t){ const x=ymd(day(t)); return x.dd+' '+MOS[x.m-1]; }
 /* YYYY-MM-DD -> D/M FPFVG, day and month without leading zeros. 2026-12-18 -> 18/12 FPFVG; 2026-04-12 -> 12/4 FPFVG. */
 function formatFpfvgLabel(dateStr){
   const p = String(dateStr).split('-').map(Number);
@@ -538,7 +539,20 @@ function priorWeek(I, T){
   return {start, end, high:hi.v, low:lo.v, ht:hi.t, lt:lo.t, eq:(hi.v+lo.v)/2, width:hi.v-lo.v};
 }
 
-const A = {inst:'NQ', mode:'replay', theme:'light', t: dn(2026,12,23)*D + hm(10,15), playing:null};
+const A = {inst:'NQ', mode:'live', theme:'light', t: dn(2026,12,23)*D + hm(10,15), playing:null};
+const nyFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' });
+function nyNow(){
+  const o = {};
+  nyFmt.formatToParts(new Date()).forEach(p => { if(p.type !== 'literal') o[p.type] = p.value; });
+  const y = +o.year, m = +o.month, d = +o.day, H = +o.hour % 24, M = +o.minute, S = +o.second;
+  return { t: dn(y,m,d)*D + hm(H,M), sec: S, y, m, d, H, M };
+}
+function durTxt(mins){
+  mins = Math.max(0, Math.round(mins));
+  if(mins < 60) return mins + ' min';
+  return Math.floor(mins/60) + 'h ' + String(mins%60).padStart(2,'0') + 'm';
+}
+function lastBarOpen(I){ return I.lastEnd - 1; }
 const openRows = new Set();
 
 function setPressed(id, v){
@@ -924,8 +938,8 @@ function renderSessions(I, T, price, mo){
     const remain = cur.b - off;
     const next = PHASES[idx+1];
     $('phNow').textContent = cur.n + ' · ' + cur.win + ' NY';
-    $('phTime').textContent = elapsed + ' min elapsed · ' + remain + ' min left in this phase';
-    $('phNext').textContent = next ? 'Next: ' + next.n + ' · ' + next.win + ' · in ' + remain + ' min' : 'Next: Asia · 18:00 NY · in ' + remain + ' min';
+    $('phTime').textContent = durTxt(elapsed) + ' elapsed · ' + durTxt(remain) + ' left in this phase';
+    $('phNext').textContent = next ? 'Next: ' + next.n + ' · ' + next.win + ' · in ' + durTxt(remain) : 'Next: Asia · 18:00 NY · in ' + durTxt(remain);
   }
   let bar = '';
   PHASES.forEach((p,i)=>{
@@ -993,18 +1007,27 @@ function renderSessions(I, T, price, mo){
 
 function render(){
   const I = INST[A.inst];
-  const T = A.mode==='live' ? DATAEND : A.t;
+  const liveNow = nyNow();
+  const T = A.mode==='live' ? liveNow.t : A.t;
   setPressed('inst', A.inst);
   setPressed('mode', A.mode);
   applyTheme();
-  $('replaybar').style.display = A.mode==='replay' ? '' : '';
+  $('replaybar').style.display = A.mode==='replay' ? '' : 'none';
+  $('scr').style.display = A.mode==='replay' ? '' : 'none';
   $('date').value = iso(day(T));
   $('time').value = HM(T);
   $('scrub').value = mod(T);
-  $('clk').textContent = HM(T) + ':00';
   const x = ymd(day(T));
+  if(A.mode==='live'){
+    $('clk').textContent = String(liveNow.H).padStart(2,'0') + ':' + String(liveNow.M).padStart(2,'0') + ':' + String(liveNow.sec).padStart(2,'0');
+  } else {
+    $('clk').textContent = HM(T) + ':00';
+  }
   $('clkd').textContent = 'NY · ' + WDS[x.wd] + ' ' + x.dd + ' ' + MOS[x.m-1];
-  $('feed').textContent = A.mode==='live' ? 'Live shows the last saved bar' : 'Replay · ohlc_data.db 1-minute bars';
+  const snap = lastBarOpen(I);
+  $('feed').textContent = A.mode==='live'
+    ? 'Live NY clock · OHLC snapshot through ' + xday(snap) + ' ' + HM(snap) + ' NY'
+    : 'Replay · ohlc_data.db 1-minute bars';
 
   const px = latestClose(I, T);
   const price = px ? px.c : null;
@@ -1072,7 +1095,12 @@ function render(){
   }
   if(px){
     $('px').textContent = fmt(price);
-    $('pxl').textContent = A.inst+' close · '+HM(px.t)+' bar';
+    if(A.mode==='live' && px.t < T - 2){
+      const sameDay = day(px.t) === day(T);
+      $('pxl').textContent = A.inst+' close · last bar ' + (sameDay ? '' : xday(px.t) + ' ') + HM(px.t) + ' NY';
+    } else {
+      $('pxl').textContent = A.inst+' close · '+HM(px.t)+' bar';
+    }
   }else{
     $('px').textContent = '—';
     $('pxl').textContent = '';
@@ -1286,6 +1314,13 @@ let rw=0;
 new ResizeObserver(()=>{ if(innerWidth!==rw){ rw=innerWidth; render(); } }).observe(document.body);
 document.fonts?.ready.then(()=>render());
 render();
+let liveMinute = nyNow().t;
+setInterval(()=>{
+  if(A.mode !== 'live') return;
+  const n = nyNow();
+  if(n.t !== liveMinute){ liveMinute = n.t; render(); return; }
+  $('clk').textContent = String(n.H).padStart(2,'0') + ':' + String(n.M).padStart(2,'0') + ':' + String(n.sec).padStart(2,'0');
+}, 1000);
 })();
 </script>
 </body>
