@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ICT time zones</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ea,#0f1317);--ink:light-dark(#101418,#f1f4f6);--mut:light-dark(#4f5a64,#a9b5bf);--line:light-dark(#e0dbd0,#2b343c);--card:light-dark(#fff,#171d23);--kz:light-dark(#2457c5,#7ea6ff);--se:light-dark(#8b98a3,#71808d);--hot:light-dark(#c2331f,#ff8a75);--y:#ffd84a;--add:light-dark(#6b4ea3,#c3b0ea);--chip:light-dark(#e9e4da,#222a31)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+body{overflow-x:clip}
+main{max-width:1440px;margin:0 auto;padding:12px 20px 14px;display:flex;flex-direction:column;gap:10px}
+h1{margin:0;font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+h2{margin:0;font-size:17px;font-weight:800}
+button,input,summary{font:inherit;color:inherit}
+button,input{background:var(--card);border:1px solid var(--se);border-radius:9px;min-height:38px;padding:0 12px}
+button{cursor:pointer;font-weight:650}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--kz);outline-offset:2px}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.slab{background:var(--y);color:#101418;border-radius:14px;padding:12px 22px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,.7fr) minmax(0,.7fr) minmax(0,1.4fr);gap:8px 28px;align-items:start}
+.slab .k{display:block;color:#4a4215;font-size:13px;font-weight:750;text-transform:uppercase;letter-spacing:.04em}
+.slab b{display:block;font-size:clamp(24px,2.4vw,34px);line-height:1.1;font-weight:800;letter-spacing:-.01em}
+.slab p{margin:2px 0 0;font-size:14px;color:#3d3712;font-weight:600}
+.bar{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.ctx{display:flex;flex-wrap:wrap;gap:6px}
+.ctx span{background:var(--chip);border-radius:999px;padding:4px 12px;font-size:14px}
+.ctx b{font-weight:750}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:13px;align-items:center;margin-left:auto}
+.legend i{display:inline-block;width:18px;height:9px;border-radius:3px;margin-right:5px;vertical-align:1px}
+.legend .lk{background:var(--kz)}.legend .la{background:var(--y);box-shadow:inset 0 0 0 1.5px #101418}
+.legend .ln{display:inline-block;width:2px;height:13px;background:var(--hot);margin-right:5px;vertical-align:-2px}
+.legend .lp{color:var(--add);font-weight:800;margin-right:3px}
+
+.ov{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 16px 4px;display:grid;grid-template-columns:128px minmax(0,1fr);gap:14px;align-items:center}
+.ov .lbl{font-size:13px;color:var(--mut);font-weight:600;line-height:1.25}
+.ov .lbl b{display:block;color:var(--ink);font-size:15px}
+.track{position:relative;height:56px}
+.track .kz{position:absolute;top:19px;height:18px;border-radius:4px;background:var(--kz)}
+.track .kz.on{background:var(--y);box-shadow:inset 0 0 0 2px #101418}
+.track .kz span{position:absolute;left:50%;top:-17px;transform:translateX(-50%);font-size:12px;font-weight:750;color:var(--kz);white-space:nowrap}
+.track .kz.on span{color:var(--ink)}
+.track .shut{position:absolute;top:16px;bottom:16px;background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 7px)}
+.track .now{position:absolute;top:15px;bottom:15px;width:2px;background:var(--hot)}
+.track .ax{position:absolute;left:0;right:0;bottom:0;height:15px}
+.track .ax em{position:absolute;font-style:normal;font-size:12px;color:var(--mut);transform:translateX(-50%)}
+.track .ax em.f{transform:none}.track .ax em.l{transform:translateX(-100%)}
+.track .ax i{position:absolute;top:-3px;width:1px;height:3px;background:var(--se)}
+
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px 6px}
+.sc.live{border-color:#d9b42a;box-shadow:0 0 0 2px #f0cc4a inset}
+.sc header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-bottom:4px}
+.sc header .sub{font-size:13px;color:var(--mut);font-weight:600}
+.pill{display:inline-block;background:var(--y);color:#101418;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800;margin-left:8px;vertical-align:2px}
+.rw,.hd{display:grid;grid-template-columns:minmax(0,1fr) 104px 86px;align-items:center;column-gap:10px}
+.hd{font-size:12px;color:var(--mut);font-weight:700;padding-bottom:3px}
+.hd span:last-child{text-align:right}
+.rw{position:relative;min-height:40px;border-top:1px solid var(--line);font-size:15px;padding:3px 0}
+.rw .nm{display:flex;align-items:center;gap:6px;min-width:0}
+.rw .nm .t{min-width:0}
+.rw .tm{font-size:14px;line-height:1.25;white-space:nowrap}
+.rw .tm small{display:block;color:var(--mut);font-size:12px;font-weight:500}
+.rw .st{text-align:right;font-size:14px;color:var(--mut);white-space:nowrap}
+.rw.on .nm,.rw.on .tm{font-weight:750}
+.rw.on .st{color:var(--ink);font-weight:750}
+.rw.dim{opacity:.55}
+.ty{flex:none;width:46px;text-align:center;font-size:11px;font-weight:800;border-radius:4px;padding:0 4px;line-height:17px;border:1px solid var(--line);color:var(--mut)}
+.ty.kz{color:var(--kz);border-color:currentColor}
+.dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--add);margin-left:-2px}
+.rw:not(.add) .nm::before{content:'';flex:none;width:7px;margin-left:-2px}
+.pg{position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--chip);border-radius:2px}
+.pg i{display:block;height:100%;background:#c79d00;border-radius:2px}
+
+.up{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.up h2{font-size:15px}
+.up ol{list-style:none;margin:0;padding:0;display:flex;gap:6px 22px;flex-wrap:wrap;flex:1}
+.up li{font-size:14px;display:flex;gap:8px;align-items:baseline}
+.up li b{font-weight:750}
+.up li span{color:var(--mut)}
+details.ranges{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 14px}
+details.ranges summary{cursor:pointer;font-weight:750;padding:8px 0;list-style:none;display:flex;gap:10px;align-items:center}
+details.ranges summary::-webkit-details-marker{display:none}
+details.ranges summary::before{content:'▸';color:var(--mut)}
+details.ranges[open] summary::before{content:'▾'}
+details.ranges summary small{font-weight:500;color:var(--mut);font-size:13px}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:2px 0 4px}
+.rng{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
+.rng th,.rng td{text-align:right;padding:4px 8px;border-bottom:1px solid var(--line)}
+.rng th:first-child,.rng td:first-child{text-align:left}
+.note{color:var(--mut);font-size:13px;margin:4px 0 0}
+@media (max-width:1000px) and (min-width:821px){.cols{grid-template-columns:1fr 1fr}}
+@media (max-width:820px){
+  main{padding:10px 12px 14px;gap:10px}
+  h1{font-size:22px}
+  .slab{grid-template-columns:1fr 1fr;padding:12px 14px;gap:8px 14px}
+  .slab>div:first-child{grid-column:1/-1}
+  .slab b{font-size:26px}
+  .legend{margin-left:0}
+  .ov{grid-template-columns:1fr;gap:2px;padding:8px 12px 4px}
+  .ov .lbl b{display:inline;margin-right:6px}
+  .cols{grid-template-columns:1fr;gap:10px}
+  .col{gap:10px}
+  .rw{min-height:46px}
+  .rw,.hd{grid-template-columns:minmax(0,1fr) 96px 76px;column-gap:6px}
+  .ty{width:40px;font-size:10px}
+  .rw .nm{gap:5px}
+  .up ol{flex-direction:column;gap:4px}
+  .rgrid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<main>
+  <div class="top">
+    <h1>ICT time zones</h1>
+    <div class="ctl">
+      <button id="live" aria-pressed="true">Live</button>
+      <input id="when" type="datetime-local" aria-label="New York date and time">
+      <button id="full">Full screen</button>
+    </div>
+  </div>
+
+  <section class="slab" aria-label="Status">
+    <div><span class="k" id="mkt">Active now</span><b id="act"></b></div>
+    <div><span class="k" id="cl">New York</span><b id="clock"></b><p id="date"></p></div>
+    <div><span class="k">London</span><b id="lon"></b><p id="lond"></p></div>
+    <div><span class="k">Next change</span><b id="nx"></b><p id="nxd"></p></div>
+  </section>
+
+  <div class="bar">
+    <div class="ctx" id="ctx" aria-label="Time context"></div>
+    <div class="ctl">
+      <button id="kz" aria-pressed="false">Killzones only</button>
+      <button id="off" aria-pressed="false">Show off windows</button>
+      <button id="add" aria-pressed="true">Added windows</button>
+    </div>
+  </div>
+
+  <section class="ov" aria-label="Trading day overview">
+    <div class="lbl"><b>Trading day</b>18:00–17:00 NY</div>
+    <div class="track" id="strip"></div>
+  </section>
+  <div class="legend"><span><i class="lk"></i>Killzone</span><span><i class="la"></i>Active</span><span><i class="ls"></i>CME closed</span><span><i class="ln"></i>Now</span><span><b class="lp">●</b>Added</span></div>
+
+  <div class="cols" id="board"></div>
+
+  <section class="up"><h2>Up next</h2><ol id="up"></ol></section>
+
+  <details class="ranges" id="ranges">
+    <summary>Saved ranges <small>Snapshot · 30 Dec 2026 11:19 NY</small></summary>
+    <div id="rg"></div>
+  </details>
+</main>
+
+<script type="application/json" id="data">{"win": [["Asia KZ", "Killzone", "20:00", "00:00", "On"], ["London KZ", "Killzone", "02:00", "05:00", "On"], ["NY AM KZ", "Killzone", "08:30", "11:00", "On"], ["NY PM KZ", "Killzone", "13:30", "16:00", "On"], ["Mid OR", "Named Session", "00:00", "00:30", "On"], ["Pre-Ldn AM", "Named Session", "01:00", "03:00", "Off"], ["London OR", "Named Session", "01:30", "02:00", "On"], ["London Macro", "Named Session", "02:47", "03:10", "On"], ["London AM SB", "Named Session", "03:00", "04:00", "On"], ["NY 5-7am", "Named Session", "05:00", "07:00", "Off"], ["Pre-Mkt OR", "Named Session", "07:00", "07:30", "On"], ["Pre-NY Open", "Named Session", "07:00", "09:30", "Off"], ["8:30am OR", "Named Session", "08:30", "09:30", "On"], ["NY AM OR", "Named Session", "09:30", "10:00", "On"], ["NY 1st DR", "Named Session", "09:30", "10:30", "On"], ["NY AM SB", "Named Session", "10:00", "11:00", "On"], ["NY Lunch", "Named Session", "11:30", "13:30", "On"], ["NY PM OR", "Named Session", "13:30", "14:00", "On"], ["Central Bank Dealing Range", "Named Session", "14:00", "20:00", "On"], ["NY PM SB", "Named Session", "14:00", "15:00", "On"], ["NY PM Macro", "Named Session", "15:15", "15:45", "On"]], "hol": [["2026-01-01", "New Year's Day", "2025-12-31T17:00", "2026-01-01T18:00"], ["2026-01-19", "Martin Luther King Jr. Day", "2026-01-19T13:00", "2026-01-19T18:00"], ["2026-02-16", "Presidents Day", "2026-02-16T13:00", "2026-02-16T18:00"], ["2026-04-03", "Good Friday", "2026-04-03T09:15", "2026-04-05T18:00"], ["2026-05-25", "Memorial Day", "2026-05-25T13:00", "2026-05-25T18:00"], ["2026-06-19", "Juneteenth", "2026-06-19T13:00", "2026-06-21T18:00"], ["2026-07-03", "Independence Day (observed)", "2026-07-03T13:00", "2026-07-05T18:00"], ["2026-09-07", "Labor Day", "2026-09-07T13:00", "2026-09-07T18:00"], ["2026-11-26", "Thanksgiving", "2026-11-26T13:00", "2026-11-26T18:00"], ["2026-11-27", "Day after Thanksgiving", "2026-11-27T13:15", "2026-11-29T18:00"], ["2026-12-25", "Christmas", "2026-12-24T13:15", "2026-12-27T18:00"], ["2027-01-01", "New Year's Day", "2026-12-31T17:00", "2027-01-03T18:00"], ["2027-01-18", "Martin Luther King Jr. Day", "2027-01-18T13:00", "2027-01-18T18:00"], ["2027-02-15", "Presidents Day", "2027-02-15T13:00", "2027-02-15T18:00"], ["2027-03-26", "Good Friday", "2027-03-25T17:00", "2027-03-28T18:00"], ["2027-05-31", "Memorial Day", "2027-05-31T13:00", "2027-05-31T18:00"], ["2027-06-18", "Juneteenth (observed)", "2027-06-18T13:00", "2027-06-20T18:00"], ["2027-07-05", "Independence Day (observed)", "2027-07-05T13:00", "2027-07-05T18:00"], ["2027-09-06", "Labor Day", "2027-09-06T13:00", "2027-09-06T18:00"], ["2027-11-25", "Thanksgiving", "2027-11-25T13:00", "2027-11-25T18:00"], ["2027-11-26", "Day after Thanksgiving", "2027-11-26T13:15", "2027-11-28T18:00"], ["2027-12-24", "Christmas Day (observed)", "2027-12-23T17:00", "2027-12-26T18:00"]], "W": [["2026-01-05", "NQ1!", "W1", "Q1", 25431.75, 25996.25, 25406.5, 25708.0, 25406.5, 25996.25, 25527.5, 25985.5, 25569.0], ["2026-01-05", "ES1!", "W1", "Q1", 6911.5, 7017.5, 6899.5, 6963.5, 6899.5, 7006.75, 6931.0, 7017.5, 6935.25], ["2026-01-12", "NQ1!", "W2", "Q1", 25949.0, 26045.5, 25420.75, 26020.5, 25632.75, 26045.5, 25420.75, 25952.75, 25562.5], ["2026-01-12", "ES1!", "W2", "Q1", 7007.0, 7036.25, 6923.25, 7025.25, 6950.0, 7036.25, 6923.25, 7017.25, 6949.5], ["2026-01-19", "NQ1!", "W3", "Q1", 25471.0, 25845.75, 25025.0, 25472.0, 25236.5, 25653.5, 25025.0, 25845.75, 25483.75], ["2026-01-19", "ES1!", "W3", "Q1", 6918.25, 6969.0, 6814.5, 6935.0, 6887.5, 6945.25, 6814.5, 6969.0, 6911.25], ["2026-01-26", "NQ1!", "W4", "Q1", 25585.5, 26349.0, 25365.25, 25936.5, 25365.25, 26349.0, 25838.5, 26296.0, 25536.0], ["2026-01-26", "ES1!", "W4", "Q1", 6904.0, 7043.0, 6879.0, 6995.5, 6879.0, 7043.0, 6972.0, 7029.5, 6898.25], ["2026-02-02", "NQ1!", "W1", "Q1", 25530.0, 26027.75, 24239.75, 25949.5, 25180.25, 26027.75, 24783.5, 25222.0, 24239.75], ["2026-02-02", "ES1!", "W1", "Q1", 6938.5, 7027.25, 6751.5, 7017.25, 6864.5, 7027.25, 6862.5, 6965.5, 6751.5], ["2026-02-09", "NQ1!", "W2", "Q1", 25153.75, 25465.25, 24578.75, 25428.75, 24955.5, 25465.25, 25058.25, 25419.75, 24578.75], ["2026-02-09", "ES1!", "W2", "Q1", 6960.25, 7011.5, 6808.75, 7000.5, 6921.0, 7011.5, 6931.0, 6992.75, 6808.75], ["2026-02-16", "NQ1!", "W3", "Q1", 24789.75, 25139.5, 24449.25, 24922.25, 24670.75, 25128.25, 24449.25, 25139.5, 24678.5], ["2026-02-16", "ES1!", "W3", "Q1", 6852.5, 6931.5, 6791.0, 6885.5, 6841.0, 6925.75, 6791.0, 6931.5, 6847.25], ["2026-02-23", "NQ1!", "W4", "Q1", 25033.75, 25494.75, 24668.0, 25059.75, 24668.0, 25494.75, 24694.5, 25418.25, 24782.0], ["2026-02-23", "ES1!", "W4", "Q1", 6918.0, 6983.75, 6828.5, 6930.25, 6832.75, 6983.75, 6828.5, 6970.75, 6841.5], ["2026-03-02", "NQ1!", "W1", "Q1", 24682.5, 25250.0, 24352.0, 25101.0, 24477.0, 25217.75, 24352.0, 25250.0, 24601.0], ["2026-03-02", "ES1!", "W1", "Q1", 6820.0, 6911.25, 6715.75, 6911.25, 6768.5, 6894.0, 6718.75, 6900.75, 6715.75], ["2026-03-09", "NQ1!", "W2", "Q1", 24435.25, 25217.5, 24000.0, 25058.0, 24000.0, 25217.5, 24830.0, 24949.25, 24333.75], ["2026-03-09", "ES1!", "W2", "Q1", 6685.5, 6852.0, 6584.5, 6818.5, 6584.5, 6852.0, 6749.75, 6769.5, 6625.0], ["2026-03-16", "NQ1!", "W3", "Q1", 24285.0, 25210.5, 23971.25, 24816.25, 24278.0, 25210.5, 24517.0, 24725.25, 23971.25], ["2026-03-16", "ES1!", "W3", "Q1", 6608.5, 6814.0, 6523.75, 6734.25, 6608.5, 6814.0, 6654.5, 6695.0, 6523.75], ["2026-03-23", "NQ1!", "W4", "Q1", 23902.0, 24763.0, 23232.5, 24763.0, 23772.5, 24550.0, 24134.0, 24421.25, 23232.5], ["2026-03-23", "ES1!", "W4", "Q1", 6510.0, 6748.0, 6389.0, 6748.0, 6483.5, 6684.75, 6573.5, 6647.0, 6389.0], ["2026-03-30", "NQ1!", "W1", "Q1", 23189.5, 24348.25, 22961.5, 23574.0, 23024.5, 24348.25, 22961.5, 24266.75, 23666.0], ["2026-03-30", "ES1!", "W1", "Q1", 6380.0, 6653.75, 6353.25, 6481.75, 6359.5, 6653.75, 6353.25, 6644.5, 6503.75], ["2026-04-06", "NQ1!", "W2", "Q2", 24093.5, 25393.0, 23941.5, 24452.25, 23981.5, 25257.0, 23941.5, 25393.0, 24953.0], ["2026-04-06", "ES1!", "W2", "Q2", 6590.0, 6888.0, 6567.0, 6661.0, 6567.0, 6847.25, 6572.75, 6888.0, 6792.5], ["2026-04-13", "NQ1!", "W3", "Q2", 24980.0, 26884.75, 24904.5, 25599.25, 24904.5, 26377.5, 25560.0, 26884.75, 26275.5], ["2026-04-13", "ES1!", "W3", "Q2", 6780.0, 7185.75, 6767.0, 6928.25, 6767.0, 7064.5, 6920.25, 7185.75, 7046.5], ["2026-04-20", "NQ1!", "W4", "Q2", 26599.75, 27462.5, 26535.0, 26827.75, 26535.0, 27136.0, 26551.75, 27462.5, 26681.75], ["2026-04-20", "ES1!", "W4", "Q2", 7102.5, 7200.5, 7079.25, 7160.5, 7085.0, 7183.0, 7085.0, 7200.5, 7079.25], ["2026-04-27", "NQ1!", "W5", "Q2", 27403.25, 27917.0, 27009.5, 27542.5, 27298.5, 27512.0, 27009.5, 27917.0, 27163.25], ["2026-04-27", "ES1!", "W5", "Q2", 7185.0, 7300.75, 7131.25, 7211.25, 7171.5, 7223.25, 7131.25, 7300.75, 7133.75], ["2026-05-04", "NQ1!", "W1", "Q2", 27890.0, 29386.75, 27613.0, 27965.75, 27613.0, 28800.0, 27731.75, 29386.75, 28541.0], ["2026-05-04", "ES1!", "W1", "Q2", 7276.25, 7427.75, 7199.5, 7279.75, 7199.5, 7395.75, 7223.75, 7427.75, 7336.25], ["2026-05-11", "NQ1!", "W2", "Q2", 29294.0, 29782.0, 28742.0, 29480.0, 29225.75, 29565.5, 28742.0, 29782.0, 29089.75], ["2026-05-11", "ES1!", "W2", "Q2", 7403.5, 7540.0, 7363.25, 7454.75, 7390.5, 7483.75, 7363.25, 7540.0, 7409.25], ["2026-05-18", "NQ1!", "W3", "Q2", 29135.0, 29749.0, 28663.0, 29419.75, 28814.75, 29397.5, 28663.0, 29749.0, 29113.0], ["2026-05-18", "ES1!", "W3", "Q2", 7410.0, 7524.0, 7354.25, 7454.25, 7373.5, 7458.0, 7354.25, 7524.0, 7407.5], ["2026-05-25", "NQ1!", "W4", "Q2", 29676.25, 30536.0, 29676.25, 29995.0, 29676.25, 30379.0, 29744.0, 30536.0, 29763.0], ["2026-05-25", "ES1!", "W4", "Q2", 7519.0, 7611.5, 7505.75, 7569.75, 7517.0, 7570.75, 7515.0, 7611.5, 7505.75], ["2026-06-01", "NQ1!", "W1", "Q2", 30415.5, 30807.75, 28781.25, 30693.0, 30291.5, 30807.75, 30317.75, 30603.25, 28781.25], ["2026-06-01", "ES1!", "W1", "Q2", 7595.0, 7632.25, 7359.0, 7632.25, 7576.25, 7632.0, 7541.75, 7611.5, 7359.0], ["2026-06-08", "NQ1!", "W2", "Q2", 28844.5, 29848.25, 28227.75, 29743.0, 28822.25, 29848.25, 28227.75, 29760.0, 28265.75], ["2026-06-08", "ES1!", "W2", "Q2", 7368.0, 7491.0, 7232.25, 7476.75, 7355.5, 7491.0, 7247.25, 7461.75, 7232.25], ["2026-06-15", "NQ1!", "W3", "Q2", 29907.0, 30908.75, 29907.0, 30612.5, 29907.0, 30908.75, 29923.0, 30783.25, 30096.0], ["2026-06-15", "ES1!", "W3", "Q2", 7480.0, 7612.5, 7472.25, 7584.5, 7480.0, 7612.5, 7472.25, 7583.0, 7504.25], ["2026-06-22", "NQ1!", "W4", "Q2", 30577.0, 30968.0, 29160.5, 30968.0, 30337.5, 30701.25, 29264.75, 30263.75, 29160.5], ["2026-06-22", "ES1!", "W4", "Q2", 7543.25, 7599.25, 7357.25, 7599.25, 7513.0, 7549.5, 7404.25, 7496.0, 7357.25], ["2026-06-29", "NQ1!", "W1", "Q2", 29282.5, 30599.75, 29273.75, 30069.5, 29273.75, 30599.75, 29934.75, 30320.0, 29328.5], ["2026-06-29", "ES1!", "W1", "Q2", 7398.0, 7593.75, 7398.0, 7505.0, 7398.0, 7579.0, 7481.75, 7593.75, 7479.5], ["2026-07-06", "NQ1!", "W2", "Q3", 29930.25, 30094.0, 28909.75, 30094.0, 29683.0, 29973.75, 28909.75, 30077.75, 29395.0], ["2026-07-06", "ES1!", "W2", "Q3", 7562.25, 7628.75, 7468.5, 7602.5, 7538.25, 7601.25, 7468.5, 7628.75, 7516.25], ["2026-07-13", "NQ1!", "W3", "Q3", 29952.0, 30062.5, 28408.25, 30041.0, 29386.5, 30062.5, 29303.5, 29797.0, 28408.25], ["2026-07-13", "ES1!", "W3", "Q3", 7607.0, 7632.0, 7473.0, 7615.25, 7547.25, 7626.25, 7531.5, 7632.0, 7473.0], ["2026-07-20", "NQ1!", "W4", "Q3", 28747.75, 29364.75, 28212.5, 29192.5, 28709.75, 29364.75, 28701.0, 29282.5, 28212.5], ["2026-07-20", "ES1!", "W4", "Q3", 7485.0, 7563.5, 7411.75, 7552.0, 7476.75, 7563.5, 7473.0, 7549.5, 7411.75], ["2026-07-27", "NQ1!", "W5", "Q3", 28500.0, 28763.25, 27201.5, 28763.25, 27939.0, 28228.0, 27201.5, 28725.75, 27202.0], ["2026-07-27", "ES1!", "W5", "Q3", 7490.0, 7541.0, 7324.0, 7524.75, 7416.25, 7501.0, 7324.0, 7541.0, 7331.0], ["2026-08-03", "NQ1!", "W1", "Q3", 28565.0, 30074.0, 28313.5, 28964.25, 28313.5, 30074.0, 28831.75, 29867.75, 29241.25], ["2026-08-03", "ES1!", "W1", "Q3", 7550.0, 7820.25, 7542.75, 7637.75, 7542.75, 7820.25, 7629.0, 7786.75, 7724.25], ["2026-08-10", "NQ1!", "W2", "Q3", 29851.25, 30283.0, 29533.5, 29984.0, 29718.75, 30001.75, 29533.5, 30283.0, 29780.5], ["2026-08-10", "ES1!", "W2", "Q3", 7776.75, 7838.5, 7738.0, 7798.0, 7763.0, 7796.0, 7738.0, 7838.5, 7764.25], ["2026-08-17", "NQ1!", "W3", "Q3", 30170.0, 30343.0, 29202.75, 30343.0, 30054.5, 30121.25, 29375.75, 29689.75, 29202.75], ["2026-08-17", "ES1!", "W3", "Q3", 7809.25, 7824.5, 7657.75, 7824.5, 7763.5, 7770.5, 7698.25, 7746.5, 7657.75], ["2026-08-24", "NQ1!", "W4", "Q3", 29392.25, 29811.5, 28946.75, 29480.5, 28946.75, 29437.75, 29017.0, 29811.5, 29401.75], ["2026-08-24", "ES1!", "W4", "Q3", 7693.5, 7782.5, 7655.0, 7703.25, 7655.0, 7714.0, 7660.25, 7782.5, 7702.75], ["2026-08-31", "NQ1!", "W1", "Q3", 29540.0, 29704.5, 28927.25, 29546.25, 29273.5, 29571.25, 28927.25, 29704.5, 29075.0], ["2026-08-31", "ES1!", "W1", "Q3", 7693.0, 7766.5, 7618.5, 7718.5, 7674.75, 7708.0, 7618.5, 7766.5, 7661.25], ["2026-09-07", "NQ1!", "W2", "Q3", 29535.25, 29764.75, 29043.25, 29683.5, 29530.5, 29764.75, 29333.0, 29508.25, 29043.25], ["2026-09-07", "ES1!", "W2", "Q3", 7722.5, 7725.75, 7585.5, null, null, 7725.75, 7628.75, 7683.5, 7585.5], ["2026-09-14", "NQ1!", "W3", "Q3", 29002.5, 29993.25, 28816.25, 29604.5, 28816.25, 29549.75, 29053.0, 29993.25, 29247.75], ["2026-09-14", "ES1!", "W3", "Q3", 7609.5, 7722.25, 7575.0, 7719.75, 7593.75, 7701.0, 7575.0, 7722.25, 7617.5], ["2026-09-21", "NQ1!", "W4", "Q3", 29946.5, 31094.75, 29945.0, 30862.75, 29945.0, 31094.75, 30642.75, 30999.5, 30370.0], ["2026-09-28", "NQ1!", "W5", "Q3", 30844.5, 31282.5, 30356.75, 30898.25, 30356.75, 30906.0, 30372.25, 31282.5, 30529.25], ["2026-10-05", "NQ1!", "W1", "Q4", 31131.0, 31616.5, 30792.0, 31371.0, 30957.5, 31616.5, 31143.0, 31466.0, 30792.0], ["2026-10-12", "NQ1!", "W2", "Q4", 31145.5, 31289.25, 29268.75, 31289.25, 30844.25, 30906.0, 30078.0, 30225.0, 29268.75], ["2026-10-19", "NQ1!", "W3", "Q4", 29227.0, 30113.0, 28987.0, 29983.5, 29226.0, 30113.0, 29391.75, 29993.25, 28987.0], ["2026-10-26", "NQ1!", "W4", "Q4", 29268.0, 30178.0, 28232.75, 29572.0, 29024.25, 30178.0, 29288.0, 29794.25, 28232.75], ["2026-11-02", "NQ1!", "W1", "Q4", 28630.75, 28969.0, 26366.5, 28891.25, 28101.75, 28969.0, 27615.75, 28620.75, 26366.5], ["2026-11-09", "NQ1!", "W2", "Q4", 27104.5, 28697.0, 26751.25, 28129.25, 26751.25, 28697.0, 27516.0, 28652.25, 27695.25], ["2026-11-09", "ES1!", "W2", "Q4", 7555.75, 7674.75, 7493.0, 7600.5, 7537.75, 7671.5, 7493.0, 7674.75, 7519.25], ["2026-11-16", "NQ1!", "W3", "Q4", 28202.0, 28279.25, 24976.5, 28279.25, 27234.75, 27605.25, 26658.5, 27838.0, 24976.5], ["2026-11-16", "ES1!", "W3", "Q4", 7598.5, 7614.25, 6898.0, 7614.25, 7420.25, 7456.75, 7305.25, 7440.5, 6898.0], ["2026-11-23", "NQ1!", "W4", "Q4", 25504.25, 27137.0, 25027.5, 27137.0, 25126.5, 27036.0, 25027.5, 26816.0, 25997.5], ["2026-11-23", "ES1!", "W4", "Q4", 6997.5, 7320.75, 6935.0, 7313.25, 6935.0, 7298.25, 6982.5, 7320.75, 7187.0], ["2026-11-30", "NQ1!", "W1", "Q4", 26793.0, 27792.75, 26782.75, 27239.5, 26782.75, 27613.25, 27036.75, 27792.75, 26818.75], ["2026-11-30", "ES1!", "W1", "Q4", 7311.75, 7438.25, 7278.25, 7383.75, 7310.5, 7438.25, 7342.25, 7432.25, 7278.25], ["2026-12-07", "NQ1!", "W2", "Q4", 27011.0, 27120.0, 25638.25, 27120.0, 26373.5, 27049.5, 26310.0, 27058.0, 25638.25], ["2026-12-07", "ES1!", "W2", "Q4", 7309.5, 7331.0, 6990.5, 7331.0, 7209.5, 7295.25, 7136.5, 7302.0, 6990.5], ["2026-12-14", "NQ1!", "W3", "Q4", 26389.75, 28153.25, 25811.5, 26770.5, 26179.25, 26646.25, 25811.5, 28153.25, 26500.5], ["2026-12-14", "ES1!", "W3", "Q4", 7096.75, 7383.75, 6922.25, 7194.25, 7038.75, 7126.0, 6922.25, 7383.75, 7029.25], ["2026-12-21", "NQ1!", "W4", "Q4", 28195.0, 28389.5, 27577.75, 28342.25, 27972.5, 28278.0, 27577.75, 28389.5, 28057.75], ["2026-12-21", "ES1!", "W4", "Q4", 7383.25, 7499.75, 7344.25, 7434.5, 7354.5, 7455.0, 7344.25, 7499.75, 7440.0], ["2026-12-28", "NQ1!", "W5", "Q4", 28240.75, 28283.0, 27861.0, 28283.0, 27861.0, 28262.25, 27962.75, null, null], ["2026-12-28", "ES1!", "W5", "Q4", 7492.75, 7498.0, 7438.0, 7498.0, 7441.0, 7488.0, 7438.0, null, null]], "Q": [["2026", "Q1", "NQ1!", 26349.0, 22961.5, 25478.5], ["2026", "Q1", "ES1!", 7043.0, 6353.25, 6902.0], ["2026", "Q2", "NQ1!", 30968.0, 23666.0, 23982.0], ["2026", "Q2", "ES1!", 7632.25, 6503.75, 6580.5], ["2026", "Q3", "NQ1!", 31094.75, 27201.5, 30467.25], ["2026", "Q3", "ES1!", 7838.5, 7324.0, 7532.5], ["2026", "Q4", "NQ1!", 31616.5, 24976.5, 30941.0], ["2026", "Q4", "ES1!", 7674.75, 6898.0, 7555.75]], "px": {"NQ1!": 28160.5, "ES1!": 7465.5, "t": "2026-12-30 07:23"}, "snap": {"NQ1!": {"p": 27884.0, "t": "2026-12-30T16:19:00Z", "lo": 27861.0, "hi": 28283.0, "mh": 28262.25, "ml": 27873.75}, "ES1!": {"p": 7413.5, "t": "2026-12-30T16:19:00Z", "lo": 7412.5, "hi": 7498.0, "mh": 7488.0, "ml": 7412.5}}}</script>
+<script type="application/json" id="added">
+{
+  "windows": [
+    {"n":"Macro 02:33","type":"Macro","s":"02:33","e":"03:00","g":"London","on":false,"src":"Standard ICT macro; overlaps reference London Macro 02:47-03:10, off by default"},
+    {"n":"Macro 04:03","type":"Macro","s":"04:03","e":"04:30","g":"London","src":"Standard ICT macro"},
+    {"n":"Macro 08:50","type":"Macro","s":"08:50","e":"09:10","g":"NY AM","src":"Standard ICT macro"},
+    {"n":"Macro 09:50","type":"Macro","s":"09:50","e":"10:10","g":"NY AM","src":"D notes, lessons/2024-04-29 #32"},
+    {"n":"Macro 10:50","type":"Macro","s":"10:50","e":"11:10","g":"NY AM","src":"D notes, lessons/2024-04-29 #32"},
+    {"n":"Macro 11:50","type":"Macro","s":"11:50","e":"12:10","g":"Lunch","src":"Standard ICT macro"},
+    {"n":"Macro 13:50","type":"Macro","s":"13:50","e":"14:10","g":"NY PM","src":"D notes, lessons/2024-04-29 #32"},
+    {"n":"Macro 14:50","type":"Macro","s":"14:50","e":"15:10","g":"NY PM","src":"D notes, lessons/2024-04-29 #32"}
+  ],
+  "opens": [
+    {"n":"Midnight Open","t":"00:00","g":"Asia","src":"D notes, foundation-strategy: midnight open is context"},
+    {"n":"08:30 Open","t":"08:30","g":"NY AM","src":"D notes, foundation-strategy: 08:30 open is context"},
+    {"n":"09:30 Open","t":"09:30","g":"NY AM","src":"D notes, foundation-strategy: 09:30 open is context"},
+    {"n":"13:30 Open","t":"13:30","g":"NY PM","src":"NY PM session open, reference NY PM KZ starts 13:30"}
+  ]
+}
+</script>
+<script>
+const $=i=>document.getElementById(i);
+const d=JSON.parse($('data').textContent);
+const ADDED=JSON.parse($('added').textContent);
+const M=6e4, DAY=1440*M;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const P=new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const wall=t=>{const p={};for(const x of P.formatToParts(t))p[x.type]=+x.value;return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)};
+const real=w=>[4,5].map(h=>w+h*60*M).find(t=>wall(t)===w)??w+5*60*M;
+const pw=s=>{const m=/(\d{4})-(\d\d)-(\d\d)[ T](\d{1,2}):(\d\d)/.exec(s);return m?Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]):NaN};
+const F=(w,o)=>new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',...o}).format(w);
+const hm=w=>F(w,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const UK=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const lon=w=>UK.format(real(w));
+const dur=m=>m>=2880?Math.floor(m/1440)+'d '+Math.floor(m%1440/60)+'h':m>=60?Math.floor(m/60)+'h '+m%60+'m':m+'m';
+const mi=s=>{const[a,b]=s.split(':');return +a*60+ +b};
+const nf=n=>n==null?'—':n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+const GROUP={
+  'Asia KZ':'Asia','Mid OR':'Asia',
+  'Pre-Ldn AM':'London','London OR':'London','London KZ':'London','London Macro':'London','London AM SB':'London',
+  'NY 5-7am':'NY AM','Pre-Mkt OR':'NY AM','Pre-NY Open':'NY AM','8:30am OR':'NY AM','NY AM KZ':'NY AM','NY AM OR':'NY AM','NY 1st DR':'NY AM','NY AM SB':'NY AM',
+  'NY Lunch':'Lunch',
+  'NY PM OR':'NY PM','NY PM KZ':'NY PM','Central Bank Dealing Range':'NY PM','NY PM SB':'NY PM','NY PM Macro':'NY PM'
+};
+const ORDER=['Asia','London','NY AM','Lunch','NY PM'];
+function kind(z){
+  if(z.k) return 'KZ';
+  if(/\bOR\b/.test(z.n)||z.n==='Mid OR') return 'OR';
+  if(/\bSB\b/.test(z.n)) return 'SB';
+  if(/Macro/.test(z.n)) return 'Macro';
+  if(z.n==='Central Bank Dealing Range') return 'CBDR';
+  return 'Session';
+}
+
+let H=d.hol.map(r=>({n:r[1],a:pw(r[2]),b:pw(r[3])}));
+const base=d.win.map(r=>({n:r[0]==='Central Bank Dealing Range'?'CBDR':r[0],raw:r[0],k:r[1]==='Killzone',a:mi(r[2]),b:mi(r[3]),s:r[2],e:r[3],on:r[4]==='On',add:false,g:GROUP[r[0]]||'NY PM',type:null}));
+base.forEach(z=>z.type=kind(z));
+const addedW=ADDED.windows.map(r=>({n:r.n,raw:r.n,k:false,a:mi(r.s),b:mi(r.e),s:r.s,e:r.e,on:r.on!==false,add:true,g:r.g,type:'Macro'}));
+const opens=ADDED.opens.map(r=>({n:r.n,a:mi(r.t),s:r.t,g:r.g}));
+
+let fixed=null, key='';
+let ui={kz:false, off:true, add:true};
+try{Object.assign(ui, JSON.parse(localStorage.getItem('ict-tz-ui')||'{}'))}catch{}
+if(ui.off===undefined) ui.off=true;
+const save=()=>{try{localStorage.setItem('ict-tz-ui',JSON.stringify(ui))}catch{}};
+const nowW=()=>fixed??wall(Date.now());
+const windows=()=>base.concat(ui.add?addedW:[]);
+
+const inW=(m,z)=>z.a<z.b?m>=z.a&&m<z.b:m>=z.a||m<z.b;
+function st(w){
+  const h=H.find(x=>w>=x.a&&w<x.b), wd=new Date(w).getUTCDay(), m=Math.floor(w%DAY/M);
+  const why=h?h.n:wd===6||wd===0&&m<1080||wd===5&&m>=1020?'Weekend':m>=1020&&m<1080?'Daily break':'';
+  const Z=windows();
+  const act=why?[]:Z.filter(z=>z.on&&inW(m,z));
+  const op=(!why&&ui.add)?opens.filter(o=>o.a===m):[];
+  return {open:!why,why,m,act,op};
+}
+function diff(a,b){
+  const o=[];
+  if(a.open!==b.open) o.push(b.open?'CME reopens':'CME closes');
+  const q=(x,y)=>x.act.filter(z=>!y.act.includes(z)).map(z=>z.n);
+  const e=q(a,b), s=q(b,a);
+  if(e.length) o.push(e.join(', ')+(e.length>1?' end':' ends'));
+  if(s.length) o.push(s.join(', ')+(s.length>1?' start':' starts'));
+  if(b.op&&b.op.length) o.push(b.op.map(x=>x.n).join(', '));
+  return o;
+}
+function scan(w,dir){
+  let c=Math.floor(w/M)*M, s=st(c);
+  for(let i=1;i<10080;i++){
+    const n=c+dir*M, q=st(n), x=dir>0?diff(s,q):diff(q,s);
+    if(x.length) return {w:dir>0?n:c,x};
+    c=n; s=q;
+  }
+  return null;
+}
+function upcoming(w,n){
+  const out=[];
+  let c=Math.floor(w/M)*M, s=st(c);
+  for(let i=1;i<10080&&out.length<n;i++){
+    const q=st(c+i*M), x=diff(s,q);
+    if(x.length) out.push({w:c+i*M,x});
+    s=q;
+  }
+  return out;
+}
+function turns(w){
+  const c=Math.floor(w/M)*M, was=new Set(st(c).act), Z=windows(), o=new Map();
+  const need=Z.filter(z=>z.on).length;
+  for(let i=1;i<10080&&o.size<need;i++){
+    const a=st(c+i*M).act;
+    for(const z of Z) if(z.on&&!o.has(z)&&a.includes(z)!==was.has(z)) o.set(z,c+i*M);
+  }
+  return o;
+}
+
+function tradingDate(w){
+  const day=Math.floor(w/DAY)*DAY;
+  const m=Math.floor((w-day)/M);
+  let td=m>=1080?day+DAY:day;
+  const dow=new Date(td).getUTCDay();
+  if(dow===6) td+=2*DAY;
+  if(dow===0) td+=DAY;
+  return td;
+}
+function weekMonday(td){
+  const dw=new Date(td).getUTCDay();
+  return td-((dw+6)%7)*DAY;
+}
+function context(w){
+  const td=tradingDate(w);
+  const mon=weekMonday(td);
+  const wed=mon+2*DAY;
+  const wd=new Date(wed);
+  const month=wd.getUTCMonth();
+  const year=wd.getUTCFullYear();
+  const wn=Math.floor((wd.getUTCDate()-1)/7)+1;
+  const monthName=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',month:'short'}).format(wed);
+  const dow=new Date(w).getUTCDay();
+  const m=Math.floor(w%DAY/M);
+  let phase='—';
+  const weekend=dow===6||dow===0&&m<1080||dow===5&&m>=1020;
+  if(!weekend){
+    if(dow===0||dow===1&&m<1080) phase='Early';
+    else if(dow===1||dow===2||dow===3&&m<1080) phase='Mid';
+    else phase='End';
+  } else phase='Closed';
+  const q='Q'+(Math.floor(new Date(td).getUTCMonth()/3)+1);
+  const qy=new Date(td).getUTCFullYear();
+  return {
+    trading:F(td,{weekday:'short',day:'numeric',month:'short',year:'numeric'}),
+    dow:F(w,{weekday:'long'}),
+    week:monthName+' W'+wn,
+    phase,
+    quarter:q+' '+qy, weekend,
+    q, qy:String(qy),
+    mon:new Date(mon).toISOString().slice(0,10),
+    td
+  };
+}
+
+function segments(z,d0){
+  const spans=z.a<z.b?[[z.a,z.b]]:[[z.a,1440],[0,z.b]];
+  const out=[];
+  for(const [a,b] of spans){
+    let s=null;
+    for(let m=a;m<=b;m++){
+      const open=m<b && st(d0+m*M).open;
+      if(open&&s===null) s=m;
+      if(!open&&s!==null){out.push([s,m]); s=null;}
+    }
+  }
+  return out;
+}
+
+
+function tdOf(m){return m>=1080?m-1080:m+360}
+const TD=1380;
+function fwd(from,m){return (m-from+1440)%1440}
+const hh=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+
+function strip(w,s,d0){
+  let h='';
+  let a=null;
+  for(let t=0;t<=TD;t++){
+    const m=(1080+t)%1440;
+    const cl=t<TD&&!st(d0+m*M).open;
+    if(cl&&a===null) a=t;
+    if(!cl&&a!==null){h+='<div class="shut" style="left:'+(a/TD*100)+'%;width:'+((t-a)/TD*100)+'%"></div>'; a=null;}
+  }
+  for(const z of base.filter(z=>z.k&&z.on)){
+    const t0=tdOf(z.a), len=z.a<z.b?z.b-z.a:1440-z.a+z.b;
+    const on=s.act.includes(z);
+    h+='<div class="kz'+(on?' on':'')+'" style="left:'+(t0/TD*100)+'%;width:'+(len/TD*100)+'%" title="'+esc(z.n+' '+z.s+'–'+z.e)+'"><span>'+esc(z.n.replace(' KZ',''))+'</span></div>';
+  }
+  h+='<div class="now" style="left:'+(tdOf(s.m)/TD*100)+'%"></div>';
+  const ticks=[[1080,''],[0,''],[360,'mh'],[720,'mh'],[1020,'']];
+  h+='<div class="ax">'+ticks.map(([m,c],i)=>{
+    const p=tdOf(m)/TD*100;
+    return '<em class="'+c+(i===0?' f':i===ticks.length-1?' l':'')+'" style="left:'+p+'%">'+hh(m)+'</em>';
+  }).join('')+'</div>';
+  return h;
+}
+
+function paint(w){
+  const s=st(w), nx=scan(w,1), tn=turns(w), cx=context(w);
+  const r0=real(Math.floor(w/M)*M);
+  const left=x=>Math.max(1,Math.round((real(x)-r0)/M));
+  const d0=Math.floor(w/DAY)*DAY;
+
+  $('cl').textContent=fixed?'New York, chosen':'New York';
+  $('clock').textContent=F(w,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  $('date').textContent=F(w,{weekday:'short',day:'numeric',month:'short'});
+  $('lon').textContent=lon(Math.floor(w/M)*M);
+  $('lond').textContent=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short',day:'numeric',month:'short'}).format(real(Math.floor(w/M)*M));
+  $('mkt').textContent=s.open?(s.act.length?'Active now':'CME open'):'CME closed · '+s.why;
+  const names=s.act.map(z=>z.n);
+  if(s.op.length) names.push(...s.op.map(o=>o.n));
+  $('act').textContent=names.length?names.join(' · '):(s.open?'Between windows':'No active window');
+  $('nx').textContent=nx?(Math.floor(nx.w/DAY)===Math.floor(w/DAY)?'':F(nx.w,{weekday:'short'})+' ')+hm(nx.w):'—';
+  $('nxd').textContent=nx?'In '+dur(left(nx.w))+' · '+nx.x.join(', ')+' · '+lon(nx.w)+' London':'';
+
+  $('ctx').innerHTML=[
+    [cx.weekend?'Next trading day':'Trading day',cx.trading],
+    ['Monthly week',cx.week],
+    ['Weekly phase',cx.phase],
+    ['Quarter',cx.quarter]
+  ].map(([k,v])=>'<span>'+esc(k)+' <b>'+esc(v)+'</b></span>').join('');
+
+  $('strip').innerHTML=strip(w,s,d0);
+
+  const Z=windows().filter(z=>(!ui.kz||z.k)&&(!ui.off||z.on));
+  const cards={};
+  const liveGroups=new Set(s.act.map(z=>z.g));
+  for(const g of ORDER){
+    const rows=Z.filter(z=>z.g===g);
+    const ops=(ui.add&&!ui.kz)?opens.filter(o=>o.g===g):[];
+    if(!rows.length&&!ops.length) continue;
+    const items=[...ops.map(o=>({open:true,a:o.a,o})),...rows.map(z=>({open:false,a:z.a,z}))].sort((a,b)=>fwd(1080,a.a)-fwd(1080,b.a) || (a.open===b.open?0:a.open?-1:1));
+    const live=liveGroups.has(g);
+    let lo=Infinity, hi=-Infinity;
+    for(const it of items){
+      const st0=fwd(1080,it.a);
+      const dm=it.open?0:(it.z.a<it.z.b?it.z.b-it.z.a:1440-it.z.a+it.z.b);
+      lo=Math.min(lo,st0); hi=Math.max(hi,st0+dm);
+    }
+    const spanTxt=hh((lo+1080)%1440)+'–'+hh((hi+1080)%1440)+' NY';
+    let html='<section class="sc'+(live?' live':'')+'" aria-label="'+esc(g)+'"><header><h2>'+esc(g)+(live?'<span class="pill">Active</span>':'')+'</h2><span class="sub">'+esc(spanTxt)+'</span></header>';
+    html+='<div class="hd"><span>Window</span><span>New York</span><span>Status</span></div>';
+    for(const it of items){
+      if(it.open){
+        const o=it.o;
+        const ot=d0+o.a*M;
+        let status;
+        if(s.m===o.a) status='now';
+        else if(s.m>o.a) status='passed';
+        else status='in '+dur(o.a-s.m);
+        html+='<div class="rw add" title="'+esc(o.n+' '+o.s+' New York, added')+'"><span class="nm"><span class="dot" title="Added"></span><span class="ty">Open</span><span class="t">'+esc(o.n)+'</span></span><span class="tm">'+esc(o.s)+'<small>'+esc(lon(ot))+' London</small></span><span class="st">'+esc(status)+'</span></div>';
+        continue;
+      }
+      const z=it.z;
+      const on=s.act.includes(z);
+      const x=tn.get(z);
+      const durm=z.a<z.b?z.b-z.a:1440-z.a+z.b;
+      const start=d0+z.a*M, end=start+durm*M;
+      let pg='';
+      if(on){
+        const pct=Math.max(0,Math.min(100, fwd(z.a,s.m)/durm*100));
+        pg='<span class="pg" aria-hidden="true"><i style="width:'+pct.toFixed(1)+'%"></i></span>';
+      }
+      const status=!z.on?'Off':!x?'—':on?dur(left(x))+' left':'in '+dur(left(x));
+      html+='<div class="rw'+(z.k?' kz':'')+(z.add?' add':'')+(z.on?'':' dim')+(on?' on':'')+'" title="'+esc(z.n+' '+z.s+' to '+z.e+' New York'+(z.add?', added':''))+'">'
+        +'<span class="nm">'+(z.add?'<span class="dot" title="Added"></span>':'')+'<span class="ty'+(z.k?' kz':'')+'">'+esc(z.type)+'</span><span class="t">'+esc(z.n)+'</span></span>'
+        +'<span class="tm">'+esc(z.s)+'–'+esc(z.e)+'<small>'+esc(lon(start))+'–'+esc(lon(end))+' London</small></span>'
+        +'<span class="st">'+esc(status)+'</span>'+pg+'</div>';
+    }
+    html+='</section>';
+    cards[g]=html;
+  }
+  const c1=['Asia','London'].map(g=>cards[g]||'').join('');
+  const c2=['NY AM'].map(g=>cards[g]||'').join('');
+  const c3=['Lunch','NY PM'].map(g=>cards[g]||'').join('');
+  $('board').innerHTML='<div class="col">'+c1+'</div><div class="col">'+c2+'</div><div class="col">'+c3+'</div>';
+
+  $('up').innerHTML=upcoming(w,4).map(e=>{
+    const when=(Math.floor(e.w/DAY)===Math.floor(w/DAY)?'':F(e.w,{weekday:'short'})+' ')+hm(e.w);
+    return '<li><b>'+esc(when)+'</b><span>'+esc(e.x.join(', '))+' · '+esc(lon(e.w))+' London</span></li>';
+  }).join('')||'<li>No change found</li>';
+
+  ranges(w,cx);
+  $('kz').setAttribute('aria-pressed',ui.kz);
+  $('off').setAttribute('aria-pressed',!ui.off);
+  $('off').textContent=ui.off?'Show off windows':'Hide off windows';
+  $('add').setAttribute('aria-pressed',ui.add);
+  $('live').setAttribute('aria-pressed',!fixed);
+}
+
+const SW='2026-12-28';
+const SNAP_T=pw('2026-12-30 11:19');
+function mergedWeek(t, mon){
+  const row=d.W.find(r=>r[1]===t&&r[0]===mon);
+  if(!row) return null;
+  const r=row.slice(), s=d.snap[t];
+  if(r[0]===SW){
+    for(const [h,l,x] of [[5,6,s],[9,10,{hi:s.mh,lo:s.ml}]]){
+      r[h]=r[h]==null?x.hi:Math.max(r[h],x.hi);
+      r[l]=r[l]==null?x.lo:Math.min(r[l],x.lo);
+    }
+  }
+  return r;
+}
+function thin(t,q){
+  const cnt=sym=>d.W.filter(r=>r[1]===sym&&qOf(r[0])===q).length;
+  return cnt(t)<.9*Math.max(cnt('NQ1!'),cnt('ES1!'));
+}
+const ds=s=>Date.parse(s+'T00:00Z');
+const qOf=s=>{const x=new Date(ds(s)+2*DAY);return x.getUTCFullYear()+'Q'+(Math.floor(x.getUTCMonth()/3)+1)};
+
+function ranges(w,cx){
+  const snapLabel='Saved snapshot · 30 Dec 2026 11:19 NY';
+  let html='';
+  const after=w>SNAP_T+M;
+  for(const t of ['NQ1!','ES1!']){
+    const sy=t.slice(0,2);
+    const wk=mergedWeek(t,cx.mon);
+    html+=(sy==='ES'?'</div>':'')+'<div class="rgc"><h2>'+sy+'</h2>';
+    if(!wk){
+      html+='<p class="note">No saved week for '+esc(cx.mon)+'.</p>';
+    }else{
+      html+='<table class="rng"><thead><tr><th>Week of '+esc(F(ds(wk[0]),{day:'numeric',month:'short'}))+' ('+esc(wk[2])+')</th><th>Low</th><th>High</th><th>CE</th></tr></thead><tbody>';
+      const rows=[['Week',wk[6],wk[5]],['Early',wk[8],wk[7]],['Mid',wk[10],wk[9]],['End',wk[12],wk[11]]];
+      for(const [n,lo,hi] of rows){
+        html+='<tr><td>'+n+'</td><td>'+nf(lo)+'</td><td>'+nf(hi)+'</td><td>'+(lo==null||hi==null?'—':nf((lo+hi)/2))+'</td></tr>';
+      }
+      html+='</tbody></table><p class="note">Weekly open '+nf(wk[4])+'.'+(after?' Snapshot is earlier than this time.':'')+'</p>';
+    }
+    const want=d.Q.filter(r=>r[2]===t&&r[0]===cx.qy&&r[1]===cx.q);
+    if(!want.length){
+      html+='<p class="note">'+esc(cx.quarter)+' is not in the saved snapshot.</p>';
+    }else{
+      const c=want[0];
+      const bad=thin(t,c[0]+c[1]);
+      html+='<table class="rng"><thead><tr><th>'+esc(c[1]+' '+c[0])+(bad?' · incomplete':'')+'</th><th>Low</th><th>High</th><th>CE</th></tr></thead><tbody>';
+      for(const r of d.Q.filter(x=>x[2]===t&&x[0]===c[0])){
+        const b=thin(t,r[0]+r[1]);
+        html+='<tr><td>'+esc(r[1])+(b?' · incomplete':'')+(r[1]===c[1]?' · current':'')+'</td><td>'+nf(r[4])+'</td><td>'+nf(r[3])+'</td><td>'+nf((r[3]+r[4])/2)+'</td></tr>';
+      }
+      html+='</tbody></table>';
+      if(bad) html+='<p class="note">Incomplete saved quarter. Position is not shown.</p>';
+      else html+='<p class="note">Quarter open '+nf(c[5])+'. Range '+nf(c[3]-c[4])+' points.</p>';
+    }
+  }
+  html+='</div>';
+  const gi=html.indexOf('<div class="rgc"');
+  html='<div class="rgrid">'+html.slice(gi)+'</div>'+html.slice(0,gi);
+  const snap=d.snap['NQ1!'];
+  html+='<p class="note">Saved NQ '+nf(snap.p)+' · ES '+nf(d.snap['ES1!'].p)+' at 30 Dec 2026 11:19 NY.</p>';
+  $('rg').innerHTML=html;
+}
+
+function tick(){
+  const w=nowW();
+  $('clock').textContent=F(w,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  const k=Math.floor(w/M)+'|'+(ui.add?1:0)+'|'+(ui.off?1:0)+'|'+(ui.kz?1:0);
+  if(k!==key){key=k; paint(w);}
+}
+const redo=()=>{key=''; tick()};
+
+$('live').onclick=()=>{fixed=null;$('when').value='';redo()};
+$('when').onchange=e=>{const w=pw(e.target.value); if(isNaN(w))return; fixed=w; redo()};
+$('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(); p?.catch?.(()=>{})};
+document.onfullscreenchange=()=>{$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen'};
+$('kz').onclick=()=>{ui.kz=!ui.kz; save(); redo()};
+$('off').onclick=()=>{ui.off=!ui.off; save(); redo()};
+$('add').onclick=()=>{ui.add=!ui.add; save(); redo()};
+tick();
+setInterval(tick,1000);
+</script>
+</body>
+</html>
